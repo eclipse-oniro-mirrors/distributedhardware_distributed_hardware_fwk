@@ -86,6 +86,8 @@ private:
     std::string TransName2PkgName(const std::string &ownerName);
     std::string FindSessNameByPeerSessName(const std::string peerSessionName);
     void SendEventChannelOPened(const std::string &mySessName, const std::string &peerDevId);
+    void RegisterSessionRoute(const std::string &sessionKey, int32_t socketId);
+    void UnRegisterSessionRoute(const std::string &sessionKey, int32_t socketId);
 
     int32_t RequestAndWaitForAuthorization(const std::string &peerDevId);
     void HandleAuthorizationTimeout(const std::string &requestId);

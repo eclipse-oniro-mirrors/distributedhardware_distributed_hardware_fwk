@@ -274,6 +274,21 @@ void OHOS::DistributedHardware::SoftbusChannelAdapter::SendEventChannelOPened(co
     }
 }
 
+void SoftbusChannelAdapter::RegisterSessionRoute(const std::string &sessionKey, int32_t socketId)
+{
+    std::lock_guard<std::mutex> lock(idMapMutex_);
+    devId2SessIdMap_.insert(std::make_pair(sessionKey, socketId));
+}
+
+void SoftbusChannelAdapter::UnRegisterSessionRoute(const std::string &sessionKey, int32_t socketId)
+{
+    std::lock_guard<std::mutex> lock(idMapMutex_);
+    auto iter = devId2SessIdMap_.find(sessionKey);
+    if (iter != devId2SessIdMap_.end() && iter->second == socketId) {
+        devId2SessIdMap_.erase(iter);
+    }
+}
+
 int32_t SoftbusChannelAdapter::OpenSoftbusChannel(const std::string &mySessName, const std::string &peerSessName,
     const std::string &peerDevId)
 {
@@ -312,14 +327,15 @@ int32_t SoftbusChannelAdapter::OpenSoftbusChannel(const std::string &mySessName,
     if (sizeof(qos[0]) == 0) {
         return ERR_DH_AVT_SESSION_ERROR;
     }
+    const std::string sessionKey = mySessName + "_" + peerDevId;
+    // The peer may send its ready notification before Bind returns.
+    RegisterSessionRoute(sessionKey, socketId);
     int32_t ret = Bind(socketId, qos, sizeof(qos) / sizeof(qos[0]), &sessListener_);
     if (ret != DH_AVT_SUCCESS) {
-        AVTRANS_LOGE("Bind SocketClient error");
+        UnRegisterSessionRoute(sessionKey, socketId);
+        Shutdown(socketId);
+        AVTRANS_LOGE("Bind SocketClient error, ret:%{public}" PRId32, ret);
         return ERR_DH_AVT_SESSION_ERROR;
-    }
-    {
-        std::lock_guard<std::mutex> lock(idMapMutex_);
-        devId2SessIdMap_.insert(std::make_pair(mySessName + "_" + peerDevId, socketId));
     }
     SendEventChannelOPened(mySessName, peerDevId);
     AVTRANS_LOGI("Open softbus channel finished for mySessName:%{public}s.", mySessName.c_str());
