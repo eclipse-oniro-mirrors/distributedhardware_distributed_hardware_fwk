@@ -41,10 +41,15 @@ group("fuzztest") {
     "distributedfwkservices_fuzzer:fuzztest",
     "distributedfwkstub_fuzzer:fuzztest",
     "handlenotifyload_fuzzer:fuzztest",
+    "localcapinfomgr_fuzzer:fuzztest",
+    "metacapabilityinfo_fuzzer:fuzztest",
     "metainfomgr_fuzzer:fuzztest",
+    "metainfomgrone_fuzzer:fuzztest",
     "publisher_fuzzer:fuzztest",
     "publisheritem_fuzzer:fuzztest",
     "resourcemanager_fuzzer:fuzztest",
+    "versioninfoobj_fuzzer:fuzztest",
     "versioninfomanager_fuzzer:fuzztest",
+    "versioninfomgrone_fuzzer:fuzztest",
   ]
 }
