@@ -36,6 +36,13 @@ namespace OHOS {
 namespace DistributedHardware {
 namespace {
     constexpr uint8_t JSON_CASE_COUNT = 5;
+    enum JsonCorruptCase : uint8_t {
+        JSON_CASE_ALL_VALID = 0,
+        JSON_CASE_DH_SUBTYPE_INVALID = 1,
+        JSON_CASE_DEV_UDID_HASH_INVALID = 2,
+        JSON_CASE_SINK_VER_INVALID = 3,
+        JSON_CASE_COMP_VER_MISSING = 4,
+    };
     const std::string VALID_UDID_HASH = "validUdidHash_123";
     const std::string TEST_DH_ID = "dhId_test_123";
     const std::string TEST_DEV_ID = "devId_test_123";
@@ -83,25 +90,26 @@ namespace {
     void CorruptMetaCapInfoJsonField(cJSON *root, uint8_t jsonCase)
     {
         switch (jsonCase) {
-            case 1:
+            case JSON_CASE_DH_SUBTYPE_INVALID:
                 // DH_SUBTYPE is not string, cover the DH_SUBTYPE invalid branch.
                 cJSON_DeleteItemFromObject(root, DH_SUBTYPE);
                 cJSON_AddNumberToObject(root, DH_SUBTYPE, NON_STRING_FIELD_VALUE);
                 break;
-            case 2:
+            case JSON_CASE_DEV_UDID_HASH_INVALID:
                 // DEV_UDID_HASH is not string, cover the DEV_UDID_HASH invalid branch.
                 cJSON_DeleteItemFromObject(root, DEV_UDID_HASH);
                 cJSON_AddNumberToObject(root, DEV_UDID_HASH, NON_STRING_FIELD_VALUE);
                 break;
-            case 3:
+            case JSON_CASE_SINK_VER_INVALID:
                 // SINK_VER is not string, cover the SINK_VER invalid branch.
                 cJSON_DeleteItemFromObject(root, SINK_VER);
                 cJSON_AddNumberToObject(root, SINK_VER, NON_STRING_FIELD_VALUE);
                 break;
-            case 4:
+            case JSON_CASE_COMP_VER_MISSING:
                 // COMP_VER is missing, cover the CompVersion invalid branch.
                 cJSON_DeleteItemFromObject(root, COMP_VER);
                 break;
+            case JSON_CASE_ALL_VALID:
             default:
                 break;
         }

@@ -36,6 +36,12 @@ namespace OHOS {
 namespace DistributedHardware {
 namespace {
     constexpr uint8_t FEATURE_CASE_COUNT = 4;
+    enum FeatureArrayCase : uint8_t {
+        FEATURE_CASE_NO_ARRAY = 0,
+        FEATURE_CASE_SOURCE_ONLY = 1,
+        FEATURE_CASE_SINK_ONLY = 2,
+        FEATURE_CASE_BOTH_ARRAYS = 3,
+    };
     constexpr uint8_t FEATURE_PARITY_DIVISOR = 2;
     constexpr int NON_STRING_ITEM_VALUE = 0;
     const std::string VALID_DEVICE_ID = "validDeviceId_123";
@@ -55,19 +61,20 @@ namespace {
         uint8_t featureCase, bool &sourceAttached, bool &sinkAttached)
     {
         switch (featureCase) {
-            case 0:
+            case FEATURE_CASE_NO_ARRAY:
                 // Neither feature arrays exist, cover the haveFeature false branch.
                 break;
-            case 1:
+            case FEATURE_CASE_SOURCE_ONLY:
                 // Only source feature filter array exists.
                 cJSON_AddItemToObject(root, SOURCE_FEATURE_FILTER, sourceFeatureFilters);
                 sourceAttached = true;
                 break;
-            case 2:
+            case FEATURE_CASE_SINK_ONLY:
                 // Only sink supported feature array exists.
                 cJSON_AddItemToObject(root, SINK_SUPPORTED_FEATURE, sinkSupportedFeatures);
                 sinkAttached = true;
                 break;
+            case FEATURE_CASE_BOTH_ARRAYS:
             default:
                 // Both feature arrays exist, cover the string and non-string item branches.
                 cJSON_AddItemToObject(root, SOURCE_FEATURE_FILTER, sourceFeatureFilters);
