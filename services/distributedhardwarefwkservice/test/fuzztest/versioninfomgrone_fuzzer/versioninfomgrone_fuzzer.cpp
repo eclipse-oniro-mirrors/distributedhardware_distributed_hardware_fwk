@@ -39,6 +39,8 @@ namespace {
     const std::string ONLINE_UDID = "onlineUdidTest123";
     const std::string ONLINE_UUID = "onlineUuidTest123";
     const std::string ONLINE_NETWORK_ID = "onlineNetworkId123";
+    const std::string TEST_COMP_NAME = "comp_test";
+    const std::string TEST_VERSION = "1.0";
     std::once_flag g_initFlag;
 
     void InitVersionInfoManagerOnce()
@@ -46,6 +48,13 @@ namespace {
         std::call_once(g_initFlag, []() {
             VersionInfoManager::GetInstance()->Init();
         });
+    }
+
+    CompVersion BuildCompVersion(const std::string &name, DHType dhType)
+    {
+        CompVersion compVer = { .name = name, .dhType = dhType, .handlerVersion = TEST_VERSION,
+            .sourceVersion = TEST_VERSION, .sinkVersion = TEST_VERSION };
+        return compVer;
     }
 }
 
@@ -65,8 +74,8 @@ void VersionInfoManagerDBFuzzTest(const uint8_t* data, size_t size)
     VersionInfo versionInfo;
     versionInfo.deviceId = deviceId;
     versionInfo.dhVersion = dhVersion;
-    CompVersion compVer = { .name = name, .dhType = dhType, .handlerVersion = "1.0",
-        .sourceVersion = "1.0", .sinkVersion = "1.0", .haveFeature = true };
+    CompVersion compVer = BuildCompVersion(name, dhType);
+    compVer.haveFeature = true;
     compVer.sourceFeatureFilters.push_back(name);
     versionInfo.compVersions.insert(std::pair<DHType, CompVersion>(dhType, compVer));
 
@@ -101,8 +110,7 @@ void VersionInfoManagerUpdateVersionCacheFuzzTest(const uint8_t* data, size_t si
     versionInfo.deviceId = deviceId;
     versionInfo.dhVersion = dhVersion;
     versionInfo.compVersions.insert(std::pair<DHType, CompVersion>(dhType,
-        CompVersion { .name = "comp_test", .dhType = dhType, .handlerVersion = "1.0",
-        .sourceVersion = "1.0", .sinkVersion = "1.0" }));
+        BuildCompVersion(TEST_COMP_NAME, dhType)));
     // Cover the uuid not found branch.
     VersionInfoManager::GetInstance()->UpdateVersionCache(versionInfo);
 
@@ -146,8 +154,7 @@ void VersionInfoManagerOnChangeFuzzTest(const uint8_t* data, size_t size)
     versionInfo.deviceId = deviceId;
     versionInfo.dhVersion = dhVersion;
     versionInfo.compVersions.insert(std::pair<DHType, CompVersion>(dhType,
-        CompVersion { .name = "comp_test", .dhType = dhType, .handlerVersion = "1.0",
-        .sourceVersion = "1.0", .sinkVersion = "1.0" }));
+        BuildCompVersion(TEST_COMP_NAME, dhType)));
     std::string validValue = versionInfo.ToJsonString();
     DistributedKv::Entry validEntry;
     validEntry.key = deviceId;

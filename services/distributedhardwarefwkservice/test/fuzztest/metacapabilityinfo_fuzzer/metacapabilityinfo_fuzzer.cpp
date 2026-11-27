@@ -37,6 +37,75 @@ namespace DistributedHardware {
 namespace {
     constexpr uint8_t JSON_CASE_COUNT = 5;
     const std::string VALID_UDID_HASH = "validUdidHash_123";
+    const std::string TEST_DH_ID = "dhId_test_123";
+    const std::string TEST_DEV_ID = "devId_test_123";
+    const std::string TEST_DEV_NAME = "dev_name_test";
+    const std::string TEST_DH_ATTRS = "attrs_test";
+    const std::string TEST_DH_SUBTYPE = "subtype_test";
+    const std::string TEST_COMP_NAME = "comp_test";
+    const std::string TEST_VERSION = "1.0";
+    const std::string DIFF_DH_ID = "dhIdDiff";
+    const std::string DIFF_DEV_ID = "devIdDiff";
+    const std::string DIFF_DEV_NAME = "devNameDiff";
+    const std::string DIFF_DH_ATTRS = "attrsDiff";
+    const std::string DIFF_DH_SUBTYPE = "subtypeDiff";
+    const std::string DIFF_UDID_HASH = "udidHashDiff";
+    const std::string DIFF_VERSION = "diffVersion";
+    constexpr uint16_t TEST_DEV_TYPE = 1;
+    constexpr int NON_STRING_FIELD_VALUE = 0;
+
+    cJSON *BuildMetaCapInfoJsonRoot()
+    {
+        cJSON *root = cJSON_CreateObject();
+        if (root == nullptr) {
+            return nullptr;
+        }
+        cJSON_AddStringToObject(root, DH_ID, TEST_DH_ID.c_str());
+        cJSON_AddStringToObject(root, DEV_ID, TEST_DEV_ID.c_str());
+        cJSON_AddStringToObject(root, DEV_NAME, TEST_DEV_NAME.c_str());
+        cJSON_AddNumberToObject(root, DEV_TYPE, TEST_DEV_TYPE);
+        cJSON_AddNumberToObject(root, DH_TYPE, static_cast<uint32_t>(DHType::CAMERA));
+        cJSON_AddStringToObject(root, DH_ATTRS, TEST_DH_ATTRS.c_str());
+        cJSON_AddStringToObject(root, DH_SUBTYPE, TEST_DH_SUBTYPE.c_str());
+        cJSON_AddStringToObject(root, DEV_UDID_HASH, VALID_UDID_HASH.c_str());
+        cJSON_AddStringToObject(root, SINK_VER, TEST_VERSION.c_str());
+        cJSON *compVersionJson = cJSON_CreateObject();
+        if (compVersionJson == nullptr) {
+            cJSON_Delete(root);
+            return nullptr;
+        }
+        ToJson(compVersionJson, CompVersion { .name = TEST_COMP_NAME, .dhType = DHType::CAMERA,
+            .handlerVersion = TEST_VERSION, .sourceVersion = TEST_VERSION, .sinkVersion = TEST_VERSION });
+        cJSON_AddItemToObject(root, COMP_VER, compVersionJson);
+        return root;
+    }
+
+    void CorruptMetaCapInfoJsonField(cJSON *root, uint8_t jsonCase)
+    {
+        switch (jsonCase) {
+            case 1:
+                // DH_SUBTYPE is not string, cover the DH_SUBTYPE invalid branch.
+                cJSON_DeleteItemFromObject(root, DH_SUBTYPE);
+                cJSON_AddNumberToObject(root, DH_SUBTYPE, NON_STRING_FIELD_VALUE);
+                break;
+            case 2:
+                // DEV_UDID_HASH is not string, cover the DEV_UDID_HASH invalid branch.
+                cJSON_DeleteItemFromObject(root, DEV_UDID_HASH);
+                cJSON_AddNumberToObject(root, DEV_UDID_HASH, NON_STRING_FIELD_VALUE);
+                break;
+            case 3:
+                // SINK_VER is not string, cover the SINK_VER invalid branch.
+                cJSON_DeleteItemFromObject(root, SINK_VER);
+                cJSON_AddNumberToObject(root, SINK_VER, NON_STRING_FIELD_VALUE);
+                break;
+            case 4:
+                // COMP_VER is missing, cover the CompVersion invalid branch.
+                cJSON_DeleteItemFromObject(root, COMP_VER);
+                break;
+            default:
+                break;
+        }
+    }
 }
 
 void MetaCapabilityInfoFromJsonStringFuzzTest(const uint8_t* data, size_t size)
@@ -53,50 +122,11 @@ void MetaCapabilityInfoFromJsonStringFuzzTest(const uint8_t* data, size_t size)
     // Cover the length invalid and json parse failed branches.
     metaCapInfo.FromJsonString(jsonStr);
 
-    cJSON *root = cJSON_CreateObject();
+    cJSON *root = BuildMetaCapInfoJsonRoot();
     if (root == nullptr) {
         return;
     }
-    cJSON_AddStringToObject(root, DH_ID, "dhId_test_123");
-    cJSON_AddStringToObject(root, DEV_ID, "devId_test_123");
-    cJSON_AddStringToObject(root, DEV_NAME, "dev_name_test");
-    cJSON_AddNumberToObject(root, DEV_TYPE, 1);
-    cJSON_AddNumberToObject(root, DH_TYPE, 1);
-    cJSON_AddStringToObject(root, DH_ATTRS, "attrs_test");
-    cJSON_AddStringToObject(root, DH_SUBTYPE, "subtype_test");
-    cJSON_AddStringToObject(root, DEV_UDID_HASH, VALID_UDID_HASH.c_str());
-    cJSON_AddStringToObject(root, SINK_VER, "1.0");
-    cJSON *compVersionJson = cJSON_CreateObject();
-    if (compVersionJson == nullptr) {
-        cJSON_Delete(root);
-        return;
-    }
-    ToJson(compVersionJson, CompVersion { .name = "comp_test", .dhType = DHType::CAMERA,
-        .handlerVersion = "1.0", .sourceVersion = "1.0", .sinkVersion = "1.0" });
-    cJSON_AddItemToObject(root, COMP_VER, compVersionJson);
-    switch (jsonCase) {
-        case 1:
-            // DH_SUBTYPE is not string, cover the DH_SUBTYPE invalid branch.
-            cJSON_DeleteItemFromObject(root, DH_SUBTYPE);
-            cJSON_AddNumberToObject(root, DH_SUBTYPE, 0);
-            break;
-        case 2:
-            // DEV_UDID_HASH is not string, cover the DEV_UDID_HASH invalid branch.
-            cJSON_DeleteItemFromObject(root, DEV_UDID_HASH);
-            cJSON_AddNumberToObject(root, DEV_UDID_HASH, 0);
-            break;
-        case 3:
-            // SINK_VER is not string, cover the SINK_VER invalid branch.
-            cJSON_DeleteItemFromObject(root, SINK_VER);
-            cJSON_AddNumberToObject(root, SINK_VER, 0);
-            break;
-        case 4:
-            // COMP_VER is missing, cover the CompVersion invalid branch.
-            cJSON_DeleteItemFromObject(root, COMP_VER);
-            break;
-        default:
-            break;
-    }
+    CorruptMetaCapInfoJsonField(root, jsonCase);
     char *cjson = cJSON_PrintUnformatted(root);
     if (cjson != nullptr) {
         std::string craftedJson(cjson);
@@ -161,9 +191,9 @@ void MetaCapabilityInfoCompareFuzzTest(const uint8_t* data, size_t size)
     metaCapInfo->Compare(*sameInfo);
 
     // Cover the fields not equal branches.
-    std::shared_ptr<MetaCapabilityInfo> diffInfo = std::make_shared<MetaCapabilityInfo>("dhIdDiff", "devIdDiff",
-        "devNameDiff", deviceType + 1, DHType::UNKNOWN, "attrsDiff", "subtypeDiff", "udidHashDiff",
-        CompVersion { .sinkVersion = "diffVersion" });
+    std::shared_ptr<MetaCapabilityInfo> diffInfo = std::make_shared<MetaCapabilityInfo>(DIFF_DH_ID, DIFF_DEV_ID,
+        DIFF_DEV_NAME, deviceType + 1, DHType::UNKNOWN, DIFF_DH_ATTRS, DIFF_DH_SUBTYPE, DIFF_UDID_HASH,
+        CompVersion { .sinkVersion = DIFF_VERSION });
     metaCapInfo->Compare(*diffInfo);
 }
 
@@ -180,7 +210,7 @@ void MetaCapabilityInfoKeyFuzzTest(const uint8_t* data, size_t size)
     std::string sinkVersion = fdp.ConsumeRandomLengthString();
 
     std::shared_ptr<MetaCapabilityInfo> metaCapInfo = std::make_shared<MetaCapabilityInfo>(dhId, deviceId,
-        "devName_test", static_cast<uint16_t>(1), DHType::CAMERA, "attrs_test", "subtype_test", udidHash,
+        TEST_DEV_NAME, TEST_DEV_TYPE, DHType::CAMERA, TEST_DH_ATTRS, TEST_DH_SUBTYPE, udidHash,
         CompVersion { .sinkVersion = sinkVersion });
     // Cover the GetKey and GetAnonymousKey branches.
     metaCapInfo->GetKey();
@@ -193,8 +223,8 @@ void MetaCapabilityInfoKeyFuzzTest(const uint8_t* data, size_t size)
     metaCapInfo->GetUdidHash();
     metaCapInfo->SetSinkVersion(newSinkVersion);
     metaCapInfo->GetSinkVersion();
-    CompVersion compVersion = { .name = "comp_test", .dhType = DHType::CAMERA, .handlerVersion = "1.0",
-        .sourceVersion = "1.0", .sinkVersion = "1.0" };
+    CompVersion compVersion = { .name = TEST_COMP_NAME, .dhType = DHType::CAMERA, .handlerVersion = TEST_VERSION,
+        .sourceVersion = TEST_VERSION, .sinkVersion = TEST_VERSION };
     metaCapInfo->SetCompVersion(compVersion);
     metaCapInfo->GetCompVersion();
 }

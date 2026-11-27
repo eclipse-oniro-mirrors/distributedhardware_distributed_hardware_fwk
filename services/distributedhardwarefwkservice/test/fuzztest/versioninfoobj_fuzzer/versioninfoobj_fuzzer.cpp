@@ -36,7 +36,70 @@ namespace OHOS {
 namespace DistributedHardware {
 namespace {
     constexpr uint8_t FEATURE_CASE_COUNT = 4;
+    constexpr uint8_t FEATURE_PARITY_DIVISOR = 2;
+    constexpr int NON_STRING_ITEM_VALUE = 0;
     const std::string VALID_DEVICE_ID = "validDeviceId_123";
+    const std::string TEST_SOURCE_FILTER = "filter_test";
+    const std::string TEST_SINK_FEATURE = "feature_test";
+    const std::string TEST_VERSION = "1.0";
+
+    void AddFeatureArrayItems(cJSON *sourceFeatureFilters, cJSON *sinkSupportedFeatures)
+    {
+        cJSON_AddItemToArray(sourceFeatureFilters, cJSON_CreateString(TEST_SOURCE_FILTER.c_str()));
+        // The non-string item covers the invalid item branch of FromJson.
+        cJSON_AddItemToArray(sourceFeatureFilters, cJSON_CreateNumber(NON_STRING_ITEM_VALUE));
+        cJSON_AddItemToArray(sinkSupportedFeatures, cJSON_CreateString(TEST_SINK_FEATURE.c_str()));
+    }
+
+    void AttachFeatureArraysByCase(cJSON *root, cJSON *sourceFeatureFilters, cJSON *sinkSupportedFeatures,
+        uint8_t featureCase, bool &sourceAttached, bool &sinkAttached)
+    {
+        switch (featureCase) {
+            case 0:
+                // Neither feature arrays exist, cover the haveFeature false branch.
+                break;
+            case 1:
+                // Only source feature filter array exists.
+                cJSON_AddItemToObject(root, SOURCE_FEATURE_FILTER, sourceFeatureFilters);
+                sourceAttached = true;
+                break;
+            case 2:
+                // Only sink supported feature array exists.
+                cJSON_AddItemToObject(root, SINK_SUPPORTED_FEATURE, sinkSupportedFeatures);
+                sinkAttached = true;
+                break;
+            default:
+                // Both feature arrays exist, cover the string and non-string item branches.
+                cJSON_AddItemToObject(root, SOURCE_FEATURE_FILTER, sourceFeatureFilters);
+                sourceAttached = true;
+                cJSON_AddItemToObject(root, SINK_SUPPORTED_FEATURE, sinkSupportedFeatures);
+                sinkAttached = true;
+                break;
+        }
+    }
+
+    void DeleteUnattachedFeatureArrays(cJSON *sourceFeatureFilters, cJSON *sinkSupportedFeatures,
+        bool sourceAttached, bool sinkAttached)
+    {
+        // Only the arrays not attached to root should be deleted here.
+        if (!sourceAttached) {
+            cJSON_Delete(sourceFeatureFilters);
+        }
+        if (!sinkAttached) {
+            cJSON_Delete(sinkSupportedFeatures);
+        }
+    }
+
+    void CoverJsonPointerNullBranches()
+    {
+        // Cover the json pointer nullptr branches.
+        CompVersion nullCompVer;
+        FromJson(nullptr, nullCompVer);
+        ToJson(nullptr, nullCompVer);
+        VersionInfo nullVersionInfo;
+        FromJson(nullptr, nullVersionInfo);
+        ToJson(nullptr, nullVersionInfo);
+    }
 }
 
 void VersionInfoToJsonStringFuzzTest(const uint8_t* data, size_t size)
@@ -60,7 +123,7 @@ void VersionInfoToJsonStringFuzzTest(const uint8_t* data, size_t size)
     versionInfo.dhVersion = dhVersion;
     CompVersion compVer = { .name = name, .dhType = DHType::CAMERA, .handlerVersion = handlerVersion,
         .sourceVersion = sourceVersion, .sinkVersion = sinkVersion, .haveFeature = true };
-    if (featureCase % 2 == 0) {
+    if (featureCase % FEATURE_PARITY_DIVISOR == 0) {
         // Cover the haveFeature false branch of ToJson.
         compVer.haveFeature = false;
     } else {
@@ -96,8 +159,8 @@ void CompVersionFromJsonFuzzTest(const uint8_t* data, size_t size)
     cJSON_AddStringToObject(root, NAME, name.c_str());
     cJSON_AddNumberToObject(root, TYPE, static_cast<uint32_t>(DHType::CAMERA));
     cJSON_AddStringToObject(root, HANDLER, handlerVersion.c_str());
-    cJSON_AddStringToObject(root, SOURCE_VER, "1.0");
-    cJSON_AddStringToObject(root, SINK_VER, "1.0");
+    cJSON_AddStringToObject(root, SOURCE_VER, TEST_VERSION.c_str());
+    cJSON_AddStringToObject(root, SINK_VER, TEST_VERSION.c_str());
     cJSON *sourceFeatureFilters = cJSON_CreateArray();
     cJSON *sinkSupportedFeatures = cJSON_CreateArray();
     if (sourceFeatureFilters == nullptr || sinkSupportedFeatures == nullptr) {
@@ -106,51 +169,17 @@ void CompVersionFromJsonFuzzTest(const uint8_t* data, size_t size)
         cJSON_Delete(root);
         return;
     }
-    cJSON_AddItemToArray(sourceFeatureFilters, cJSON_CreateString("filter_test"));
-    cJSON_AddItemToArray(sourceFeatureFilters, cJSON_CreateNumber(0));
-    cJSON_AddItemToArray(sinkSupportedFeatures, cJSON_CreateString("feature_test"));
+    AddFeatureArrayItems(sourceFeatureFilters, sinkSupportedFeatures);
     bool sourceAttached = false;
     bool sinkAttached = false;
-    switch (featureCase) {
-        case 0:
-            // Neither feature arrays exist, cover the haveFeature false branch.
-            break;
-        case 1:
-            // Only source feature filter array exists.
-            cJSON_AddItemToObject(root, SOURCE_FEATURE_FILTER, sourceFeatureFilters);
-            sourceAttached = true;
-            break;
-        case 2:
-            // Only sink supported feature array exists.
-            cJSON_AddItemToObject(root, SINK_SUPPORTED_FEATURE, sinkSupportedFeatures);
-            sinkAttached = true;
-            break;
-        default:
-            // Both feature arrays exist, cover the string and non-string item branches.
-            cJSON_AddItemToObject(root, SOURCE_FEATURE_FILTER, sourceFeatureFilters);
-            sourceAttached = true;
-            cJSON_AddItemToObject(root, SINK_SUPPORTED_FEATURE, sinkSupportedFeatures);
-            sinkAttached = true;
-            break;
-    }
+    AttachFeatureArraysByCase(root, sourceFeatureFilters, sinkSupportedFeatures, featureCase, sourceAttached,
+        sinkAttached);
     CompVersion compVer;
     FromJson(root, compVer);
     cJSON_Delete(root);
-    // Only the arrays not attached to root should be deleted here.
-    if (!sourceAttached) {
-        cJSON_Delete(sourceFeatureFilters);
-    }
-    if (!sinkAttached) {
-        cJSON_Delete(sinkSupportedFeatures);
-    }
+    DeleteUnattachedFeatureArrays(sourceFeatureFilters, sinkSupportedFeatures, sourceAttached, sinkAttached);
 
-    // Cover the json pointer nullptr branches.
-    CompVersion nullCompVer;
-    FromJson(nullptr, nullCompVer);
-    ToJson(nullptr, nullCompVer);
-    VersionInfo nullVersionInfo;
-    FromJson(nullptr, nullVersionInfo);
-    ToJson(nullptr, nullVersionInfo);
+    CoverJsonPointerNullBranches();
 }
 
 void VersionInfoFromJsonFuzzTest(const uint8_t* data, size_t size)

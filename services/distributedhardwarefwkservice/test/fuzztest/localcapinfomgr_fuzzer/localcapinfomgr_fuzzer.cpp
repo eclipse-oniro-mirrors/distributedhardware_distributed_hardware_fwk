@@ -37,6 +37,55 @@ namespace {
     const std::string VALID_DH_ID = "validDhId_123456";
     const std::string OTHER_VALID_DEVICE_ID = "otherValidDevId_";
     const std::string PEER_UUID = "peer_uuid_test_123";
+    const std::string PEER_DH_ID = "peerDhId_test";
+
+    void SeedGlobalCapInfoMap(uint16_t deviceType, DHType dhType, const std::string &deviceName,
+        const std::string &dhAttrs, const std::string &dhSubtype, std::shared_ptr<CapabilityInfo> &capInfo)
+    {
+        auto mgr = LocalCapabilityInfoManager::GetInstance();
+        std::string peerDeviceId = Sha256(PEER_UUID);
+        capInfo = std::make_shared<CapabilityInfo>(VALID_DH_ID, VALID_DEVICE_ID, deviceName,
+            deviceType, DHType::CAMERA, dhAttrs, dhSubtype);
+        mgr->globalCapInfoMap_[capInfo->GetKey()] = capInfo;
+        std::shared_ptr<CapabilityInfo> peerCapInfo = std::make_shared<CapabilityInfo>(PEER_DH_ID,
+            peerDeviceId, deviceName, deviceType, dhType, dhAttrs, dhSubtype);
+        mgr->globalCapInfoMap_[peerCapInfo->GetKey()] = peerCapInfo;
+    }
+
+    void CoverCapabilityQueryBranches(const std::shared_ptr<LocalCapabilityInfoManager> &mgr, DHType dhType,
+        const std::string &deviceId, const std::string &dhId)
+    {
+        std::vector<std::shared_ptr<CapabilityInfo>> resInfos;
+        mgr->GetCapabilitiesByDeviceId(VALID_DEVICE_ID, resInfos);
+        mgr->GetCapabilitiesByDeviceId(OTHER_VALID_DEVICE_ID, resInfos);
+        mgr->GetCapabilitiesByDeviceId(deviceId, resInfos);
+
+        std::shared_ptr<CapabilityInfo> capPtr;
+        mgr->GetCapability(VALID_DEVICE_ID, VALID_DH_ID, capPtr);
+        mgr->GetCapability(OTHER_VALID_DEVICE_ID, VALID_DH_ID, capPtr);
+        mgr->GetCapability(deviceId, dhId, capPtr);
+
+        CapabilityInfoMap capabilityMap;
+        mgr->GetDataByDHType(dhType, capabilityMap);
+        mgr->GetDataByDHType(DHType::CAMERA, capabilityMap);
+    }
+
+    void CoverCapabilityRemoveBranches(const std::shared_ptr<LocalCapabilityInfoManager> &mgr,
+        const std::string &deviceId, const std::string &dhId,
+        const std::shared_ptr<CapabilityInfo> &capInfo)
+    {
+        // Cover the remove match and not match branches.
+        mgr->RemoveLocalInfoInMemByUuid(PEER_UUID);
+        mgr->RemoveLocalInfoInMemByUuid(deviceId);
+
+        // Cover the found and not found branches of GetDhSubtype.
+        mgr->GetDhSubtype(VALID_DEVICE_ID, VALID_DH_ID);
+        mgr->GetDhSubtype(deviceId, dhId);
+
+        // Cover the nullptr pointer in map branch of GetDhSubtype.
+        mgr->globalCapInfoMap_[capInfo->GetKey()] = nullptr;
+        mgr->GetDhSubtype(VALID_DEVICE_ID, VALID_DH_ID);
+    }
 }
 
 void LocalCapabilityInfoManagerDBFuzzTest(const uint8_t* data, size_t size)
@@ -94,40 +143,10 @@ void LocalCapabilityInfoManagerMemFuzzTest(const uint8_t* data, size_t size)
 
     auto mgr = LocalCapabilityInfoManager::GetInstance();
     // Seed the memory map to cover the found, not-found and nullptr pointer branches.
-    std::string peerDeviceId = Sha256(PEER_UUID);
-    std::shared_ptr<CapabilityInfo> capInfo = std::make_shared<CapabilityInfo>(VALID_DH_ID, VALID_DEVICE_ID,
-        deviceName, deviceType, DHType::CAMERA, dhAttrs, dhSubtype);
-    mgr->globalCapInfoMap_[capInfo->GetKey()] = capInfo;
-    std::shared_ptr<CapabilityInfo> peerCapInfo = std::make_shared<CapabilityInfo>("peerDhId_test",
-        peerDeviceId, deviceName, deviceType, dhType, dhAttrs, dhSubtype);
-    mgr->globalCapInfoMap_[peerCapInfo->GetKey()] = peerCapInfo;
-
-    std::vector<std::shared_ptr<CapabilityInfo>> resInfos;
-    mgr->GetCapabilitiesByDeviceId(VALID_DEVICE_ID, resInfos);
-    mgr->GetCapabilitiesByDeviceId(OTHER_VALID_DEVICE_ID, resInfos);
-    mgr->GetCapabilitiesByDeviceId(deviceId, resInfos);
-
-    std::shared_ptr<CapabilityInfo> capPtr;
-    mgr->GetCapability(VALID_DEVICE_ID, VALID_DH_ID, capPtr);
-    mgr->GetCapability(OTHER_VALID_DEVICE_ID, VALID_DH_ID, capPtr);
-    mgr->GetCapability(deviceId, dhId, capPtr);
-
-    CapabilityInfoMap capabilityMap;
-    mgr->GetDataByDHType(dhType, capabilityMap);
-    mgr->GetDataByDHType(DHType::CAMERA, capabilityMap);
-
-    // Cover the remove match and not match branches.
-    mgr->RemoveLocalInfoInMemByUuid(PEER_UUID);
-    mgr->RemoveLocalInfoInMemByUuid(deviceId);
-
-    // Cover the found and not found branches of GetDhSubtype.
-    mgr->GetDhSubtype(VALID_DEVICE_ID, VALID_DH_ID);
-    mgr->GetDhSubtype(deviceId, dhId);
-
-    // Cover the nullptr pointer in map branch of GetDhSubtype.
-    mgr->globalCapInfoMap_[capInfo->GetKey()] = nullptr;
-    mgr->GetDhSubtype(VALID_DEVICE_ID, VALID_DH_ID);
-
+    std::shared_ptr<CapabilityInfo> capInfo;
+    SeedGlobalCapInfoMap(deviceType, dhType, deviceName, dhAttrs, dhSubtype, capInfo);
+    CoverCapabilityQueryBranches(mgr, dhType, deviceId, dhId);
+    CoverCapabilityRemoveBranches(mgr, deviceId, dhId, capInfo);
     mgr->globalCapInfoMap_.clear();
 }
 }
