@@ -53,6 +53,8 @@ namespace {
     constexpr int32_t TEST_SINK_SA_ID = 12345;
     constexpr int32_t TEST_SOURCE_SA_ID = 12345;
     constexpr uint16_t DEV_TYPE_TEST = 14;
+    constexpr int32_t CLEANUP_WAIT_INTERVAL_MS = 20;
+    constexpr int32_t CLEANUP_WAIT_LOOP_TIMES = 100;
 }
 void DistributedHardwareServiceTest::SetUpTestCase(void) {}
 
@@ -890,6 +892,165 @@ HWTEST_F(DistributedHardwareServiceTest, OnStop_HandlerCleaned_001, TestSize.Lev
     ASSERT_NE(nullptr, service.eventHandler_);
     service.OnStop();
     EXPECT_EQ(ServiceRunningState::STATE_NOT_START, service.state_);
+}
+
+namespace {
+class RecordingGetDHCallback : public GetDhDescriptorsCallbackStub {
+public:
+    RecordingGetDHCallback() = default;
+    virtual ~RecordingGetDHCallback() = default;
+
+protected:
+    void OnSuccess(const std::string &networkId, const std::vector<DHDescriptor> &descriptors,
+        EnableStep enableStep) override
+    {
+        (void)networkId;
+        (void)descriptors;
+        (void)enableStep;
+        successCount_++;
+    }
+
+    void OnError(const std::string &networkId, int32_t error) override
+    {
+        (void)networkId;
+        errorCount_++;
+        lastError_ = error;
+    }
+
+public:
+    int32_t successCount_ = 0;
+    int32_t errorCount_ = 0;
+    int32_t lastError_ = 0;
+};
+} // namespace
+
+/**
+ * @tc.name: StartCleanupTimer_001
+ * @tc.desc: Verify StartCleanupTimer creates a joinable thread, reuses the running
+ *           one and that OnStop stops it (no detached thread survives OnStop).
+ * @tc.type: FUNC
+ * @tc.require: AR000GHSJM
+ */
+HWTEST_F(DistributedHardwareServiceTest, StartCleanupTimer_001, TestSize.Level1)
+{
+    DistributedHardwareService service(ASID, true);
+    service.StartCleanupTimer();
+    EXPECT_TRUE(service.cleanupRunning_.load());
+    EXPECT_TRUE(service.cleanupThread_.joinable());
+    // A second call while the thread is running must reuse it instead of
+    // assigning to a joinable std::thread (which would call std::terminate).
+    service.StartCleanupTimer();
+    EXPECT_TRUE(service.cleanupThread_.joinable());
+    service.OnStop();
+    EXPECT_FALSE(service.cleanupRunning_.load());
+    EXPECT_FALSE(service.cleanupThread_.joinable());
+}
+
+/**
+ * @tc.name: StartCleanupTimer_002
+ * @tc.desc: Verify StartCleanupTimer can start a new thread after OnStop joined
+ *           the previous one.
+ * @tc.type: FUNC
+ * @tc.require: AR000GHSJM
+ */
+HWTEST_F(DistributedHardwareServiceTest, StartCleanupTimer_002, TestSize.Level1)
+{
+    DistributedHardwareService service(ASID, true);
+    service.StartCleanupTimer();
+    ASSERT_TRUE(service.cleanupThread_.joinable());
+    service.OnStop();
+    ASSERT_FALSE(service.cleanupThread_.joinable());
+    // Restarting after a stop must assign to a non-joinable member.
+    service.StartCleanupTimer();
+    EXPECT_TRUE(service.cleanupRunning_.load());
+    EXPECT_TRUE(service.cleanupThread_.joinable());
+    service.OnStop();
+    EXPECT_FALSE(service.cleanupThread_.joinable());
+}
+
+/**
+ * @tc.name: StartCleanupTimer_003
+ * @tc.desc: Verify StartCleanupTimer joins a self-terminated thread before
+ *           creating a new one (the queue drained by itself).
+ * @tc.type: FUNC
+ * @tc.require: AR000GHSJM
+ */
+HWTEST_F(DistributedHardwareServiceTest, StartCleanupTimer_003, TestSize.Level1)
+{
+    DistributedHardwareService service(ASID, true);
+    service.StartCleanupTimer();
+    // Empty queue: the thread stores cleanupRunning_ = false and returns by itself.
+    int32_t waitTimes = 0;
+    while (service.cleanupRunning_.load() && waitTimes < CLEANUP_WAIT_LOOP_TIMES) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(CLEANUP_WAIT_INTERVAL_MS));
+        waitTimes++;
+    }
+    ASSERT_FALSE(service.cleanupRunning_.load());
+    // The member still holds the finished thread: re-arming must join it first.
+    service.StartCleanupTimer();
+    EXPECT_TRUE(service.cleanupRunning_.load());
+    EXPECT_TRUE(service.cleanupThread_.joinable());
+    service.OnStop();
+    EXPECT_FALSE(service.cleanupThread_.joinable());
+}
+
+/**
+ * @tc.name: OnStop_CleanupThreadJoined_001
+ * @tc.desc: Verify OnStop sets cleanupRunning_ to false, clears pending requests
+ *           and joins the running cleanup thread.
+ * @tc.type: FUNC
+ * @tc.require: AR000GHSJM
+ */
+HWTEST_F(DistributedHardwareServiceTest, OnStop_CleanupThreadJoined_001, TestSize.Level1)
+{
+    DistributedHardwareService service(ASID, true);
+    service.StartCleanupTimer();
+    ASSERT_TRUE(service.cleanupThread_.joinable());
+    service.pendingGetDHRequests_.push_back(
+        { "networkId_1", EnableStep::ENABLE_SINK, sptr<IGetDhDescriptorsCallback>() });
+    service.OnStop();
+    EXPECT_FALSE(service.cleanupRunning_.load());
+    EXPECT_FALSE(service.cleanupThread_.joinable());
+    EXPECT_TRUE(service.pendingGetDHRequests_.empty());
+}
+
+/**
+ * @tc.name: OnStop_DroppedRequestNotified_001
+ * @tc.desc: Verify OnStop notifies pending requests with OnError instead of
+ *           silently dropping them when the service stops.
+ * @tc.type: FUNC
+ * @tc.require: AR000GHSJM
+ */
+HWTEST_F(DistributedHardwareServiceTest, OnStop_DroppedRequestNotified_001, TestSize.Level1)
+{
+    DistributedHardwareService service(ASID, true);
+    auto *recording = new RecordingGetDHCallback();
+    sptr<IGetDhDescriptorsCallback> callback(recording);
+    service.StartCleanupTimer();
+    service.pendingGetDHRequests_.push_back({ "networkId_1", EnableStep::ENABLE_SINK, callback });
+    service.OnStop();
+    EXPECT_EQ(1, recording->errorCount_);
+    EXPECT_EQ(ERR_DH_FWK_GETDISTRIBUTEDHARDWARE_TIMEOUT, recording->lastError_);
+    EXPECT_EQ(0, recording->successCount_);
+    EXPECT_TRUE(service.pendingGetDHRequests_.empty());
+}
+
+/**
+ * @tc.name: Destructor_JoinCleanupThread_001
+ * @tc.desc: Verify the destructor joins a running cleanup thread instead of
+ *           destroying a joinable std::thread (which would std::terminate).
+ * @tc.type: FUNC
+ * @tc.require: AR000GHSJM
+ */
+HWTEST_F(DistributedHardwareServiceTest, Destructor_JoinCleanupThread_001, TestSize.Level1)
+{
+    {
+        DistributedHardwareService service(ASID, true);
+        service.StartCleanupTimer();
+        service.pendingGetDHRequests_.push_back(
+            { "networkId_1", EnableStep::ENABLE_SINK, sptr<IGetDhDescriptorsCallback>() });
+    }
+    SUCCEED();
 }
 } // namespace DistributedHardware
 } // namespace OHOS

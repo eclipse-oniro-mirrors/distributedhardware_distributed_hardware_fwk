@@ -75,6 +75,22 @@ DistributedHardwareService::DistributedHardwareService(int32_t saId, bool runOnC
 {
 }
 
+DistributedHardwareService::~DistributedHardwareService()
+{
+    // The cleanup thread must never outlive this object: it accesses members of
+    // this (mutex, request queue, flags). Take it out and join it.
+    std::thread staleThread;
+    {
+        std::lock_guard<std::mutex> lock(pendingRequestsMutex_);
+        cleanupRunning_.store(false);
+        pendingGetDHRequests_.clear();
+        staleThread = std::move(cleanupThread_);
+    }
+    if (staleThread.joinable()) {
+        staleThread.join();
+    }
+}
+
 void DistributedHardwareService::OnStart()
 {
     DHLOGI("DistributedHardwareService::OnStart start");
@@ -184,6 +200,28 @@ void DistributedHardwareService::OnStop()
             runner->Stop();
         }
         eventHandler_.reset();
+    }
+    // Stop the pending-request cleanup thread before the service goes away: it
+    // accesses members of this and fires IPC callbacks, so it must not outlive
+    // OnStop. It observes the flag on every WAIT_INIT_TIME_MS tick.
+    // The flag is stored under pendingRequestsMutex_ so the thread is guaranteed
+    // to be on its lock-free exit path when StartCleanupTimer joins it, and the
+    // join happens outside the lock so the thread can finish its last pass.
+    std::vector<PendingGetDHRequest> droppedRequests;
+    std::thread staleThread;
+    {
+        std::lock_guard<std::mutex> lock(pendingRequestsMutex_);
+        cleanupRunning_.store(false);
+        droppedRequests.swap(pendingGetDHRequests_);
+        staleThread = std::move(cleanupThread_);
+    }
+    for (const auto &req : droppedRequests) {
+        if (req.callback != nullptr) {
+            req.callback->OnError(req.networkId, ERR_DH_FWK_GETDISTRIBUTEDHARDWARE_TIMEOUT);
+        }
+    }
+    if (staleThread.joinable()) {
+        staleThread.join(); // bounded by one WAIT_INIT_TIME_MS sleep
     }
     state_ = ServiceRunningState::STATE_NOT_START;
     registerToService_ = false;
@@ -541,6 +579,17 @@ void DistributedHardwareService::QueuePendingRequest(const std::string &networkI
 void DistributedHardwareService::StartCleanupTimer()
 {
     DHLOGI("StartCleanupTimer start");
+    if (cleanupThread_.joinable()) {
+        if (cleanupRunning_.load()) {
+            // The cleanup thread is running and will pick up the new request.
+            return;
+        }
+        // The previous thread observed cleanupRunning_ == false and is on its
+        // exit path (which holds no lock), so this join returns quickly.
+        // Assigning to a joinable std::thread would call std::terminate.
+        std::thread staleThread = std::move(cleanupThread_);
+        staleThread.join();
+    }
     cleanupRunning_.store(true);
     cleanupThread_ = std::thread([this]() {
         while (cleanupRunning_.load()) {
@@ -551,7 +600,6 @@ void DistributedHardwareService::StartCleanupTimer()
             CleanupExpiredRequests();
         }
     });
-    cleanupThread_.detach();
 }
 
 void DistributedHardwareService::CleanupExpiredRequests()
