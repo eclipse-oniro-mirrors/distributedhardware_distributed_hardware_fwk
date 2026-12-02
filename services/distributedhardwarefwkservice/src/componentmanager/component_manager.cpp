@@ -174,14 +174,17 @@ int32_t ComponentManager::StartSource(DHType dhType, ActionResult &sourceResult)
         DHLOGE("comp source ptr is null");
         return ERR_DH_FWK_SA_HANDLER_IS_NULL;
     }
+    // Snapshot the handler under lock: the detached thread must not access compSource_
+    // without compSourceMutex_, otherwise it races with InitCompSource/UninitCompSource.
+    auto sourcePtr = compSource_[dhType];
     std::string uuid = DHContext::GetInstance().GetDeviceInfo().uuid;
     CompVersion compVersion;
     VersionManager::GetInstance().GetCompVersion(uuid, dhType, compVersion);
     auto params = compVersion.sourceVersion;
     std::promise<int32_t> p;
     std::future<int32_t> f = p.get_future();
-    std::thread([p = std::move(p), this, dhType, params] () mutable {
-        p.set_value(compSource_[dhType]->InitSource(params));
+    std::thread([p = std::move(p), sourcePtr, params] () mutable {
+        p.set_value(sourcePtr->InitSource(params));
     }).detach();
     sourceResult.emplace(dhType, f.share());
 
@@ -201,23 +204,26 @@ int32_t ComponentManager::StartSink(DHType dhType, ActionResult &sinkResult)
         DHLOGE("comp sink ptr is null");
         return ERR_DH_FWK_SA_HANDLER_IS_NULL;
     }
+    // Snapshot the handler under lock: the detached thread must not access compSink_
+    // without compSinkMutex_, otherwise it races with InitCompSink/UninitCompSink.
+    auto sinkPtr = compSink_[dhType];
     std::string uuid = DHContext::GetInstance().GetDeviceInfo().uuid;
     CompVersion compVersion;
     VersionManager::GetInstance().GetCompVersion(uuid, dhType, compVersion);
     auto params = compVersion.sinkVersion;
     std::promise<int32_t> p;
     std::future<int32_t> f = p.get_future();
-    std::thread([p = std::move(p), this, dhType, params] () mutable {
-        p.set_value(compSink_[dhType]->InitSink(params));
+    std::thread([p = std::move(p), sinkPtr, params] () mutable {
+        p.set_value(sinkPtr->InitSink(params));
     }).detach();
     sinkResult.emplace(dhType, f.share());
     if (cameraCompPrivacy_ == nullptr && dhType == DHType::CAMERA) {
         cameraCompPrivacy_ = std::make_shared<ComponentPrivacy>();
-        compSink_[dhType]->RegisterPrivacyResources(cameraCompPrivacy_);
+        sinkPtr->RegisterPrivacyResources(cameraCompPrivacy_);
     }
     if (audioCompPrivacy_ == nullptr && dhType == DHType::AUDIO) {
         audioCompPrivacy_ = std::make_shared<ComponentPrivacy>();
-        compSink_[dhType]->RegisterPrivacyResources(audioCompPrivacy_);
+        sinkPtr->RegisterPrivacyResources(audioCompPrivacy_);
     }
     return DH_FWK_SUCCESS;
 }
