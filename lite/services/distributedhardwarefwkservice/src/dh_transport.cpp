@@ -49,6 +49,7 @@ static QosTV g_qosInfo[] = {
 };
 static uint32_t g_qosTvParamIndex = static_cast<uint32_t>(sizeof(g_qosInfo) / sizeof(g_qosInfo[0]));
 static std::weak_ptr<DHCommTool> g_dhCommToolWPtr_;
+std::mutex g_transportInitMutex;
 }
 
 DHTransport::DHTransport(std::shared_ptr<DHCommTool> dhCommToolPtr) : remoteDevSocketIds_({}), localServerSocket_(-1),
@@ -283,6 +284,10 @@ int32_t DHTransport::CreateServerSocket()
 {
     DHLOGI("CreateServerSocket start");
     std::string networkId = GetLocalNetworkId();
+    if (!IsIdLengthValid(networkId)) {
+        DHLOGW("Local networkId is not ready; defer server socket initialization.");
+        return ERR_DH_FWK_PARA_INVALID;
+    }
     localSocketName_ = DH_FWK_SESSION_NAME + networkId.substr(0, INTERCEPT_STRING_LENGTH);
     DHLOGI("CreateServerSocket local networkId is %{public}s, local socketName: %{public}s",
         GetAnonyString(networkId).c_str(), localSocketName_.c_str());
@@ -318,6 +323,7 @@ int32_t DHTransport::CreateClientSocket(const std::string &remoteNetworkId)
 
 int32_t DHTransport::Init()
 {
+    std::lock_guard<std::mutex> initLock(g_transportInitMutex);
     DHLOGI("Init DHTransport");
     if (isSocketSvrCreateFlag_.load()) {
         DHLOGI("SocketServer already create success.");
@@ -332,6 +338,7 @@ int32_t DHTransport::Init()
     int32_t ret = Listen(socket, g_qosInfo, g_qosTvParamIndex, &iSocketListener);
     if (ret != DH_FWK_SUCCESS) {
         DHLOGE("Socket Listen failed, error code %{public}d.", ret);
+        Shutdown(socket);
         return ERR_DH_FWK_COMPONENT_TRANSPORT_OPT_FAILED;
     }
     isSocketSvrCreateFlag_.store(true);
@@ -342,6 +349,7 @@ int32_t DHTransport::Init()
 
 int32_t DHTransport::UnInit()
 {
+    std::lock_guard<std::mutex> initLock(g_transportInitMutex);
     {
         std::lock_guard<std::mutex> lock(rmtSocketIdMtx_);
         for (auto iter = remoteDevSocketIds_.begin(); iter != remoteDevSocketIds_.end(); ++iter) {
@@ -404,6 +412,10 @@ int32_t DHTransport::Send(const std::string &remoteNetworkId, const std::string 
 {
     if (!IsIdLengthValid(remoteNetworkId) || !IsMessageLengthValid(payload)) {
         return ERR_DH_FWK_PARA_INVALID;
+    }
+    // Startup may precede local network readiness; retry without caching an invalid name.
+    if (Init() != DH_FWK_SUCCESS) {
+        return ERR_DH_FWK_COMPONENT_TRANSPORT_OPT_FAILED;
     }
     int32_t socketId = -1;
     if (!IsDeviceSessionOpened(remoteNetworkId, socketId)) {
