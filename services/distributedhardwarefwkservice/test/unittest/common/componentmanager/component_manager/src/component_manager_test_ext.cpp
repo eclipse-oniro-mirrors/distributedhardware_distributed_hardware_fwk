@@ -14,6 +14,9 @@
  */
 
 #include "component_manager_test_ext.h"
+
+#include <chrono>
+
 #include "distributed_hardware_errno.h"
 #include "mock_hardware_handler.h"
 #include "mock_hardware_status_listener.h"
@@ -1140,6 +1143,75 @@ HWTEST_F(ComponentManagerTestExt, RecoverAutoEnableSink_003, testing::ext::TestS
     MetaInfoManager::GetInstance()->globalMetaInfoMap_[key] = dhMetaCapInfo;
     EXPECT_CALL(*utilTool_, GetLocalDeviceInfo()).WillRepeatedly(Return(VALUABLE_DEVICE_INFO));
     EXPECT_NO_FATAL_FAILURE(ComponentManager::GetInstance().RecoverAutoEnableSink(dhType));
+}
+
+/**
+ * @tc.name: StartSink_SnapshotAfterErase_001
+ * @tc.desc: Verify the detached InitSink thread uses the handler snapshot instead
+ *           of compSink_: erasing the map entry right after StartSink must not
+ *           crash the thread nor re-insert a nullptr entry into compSink_.
+ * @tc.type: FUNC
+ * @tc.require: AR000GHSJM
+ */
+HWTEST_F(ComponentManagerTestExt, StartSink_SnapshotAfterErase_001, testing::ext::TestSize.Level1)
+{
+    ASSERT_TRUE(componentLoader_ != nullptr);
+    ASSERT_TRUE(dhContext_ != nullptr);
+    ASSERT_TRUE(versionManager_ != nullptr);
+
+    EXPECT_CALL(*versionManager_, GetCompVersion(_, _, _)).Times(AtLeast(1));
+    auto sinkPtr = CreateDHSinkPtrWithSetExpectation();
+    ComponentManager::GetInstance().compSink_[DHType::CAMERA] = sinkPtr.get();
+    ActionResult sinkResult;
+    auto ret = ComponentManager::GetInstance().StartSink(DHType::CAMERA, sinkResult);
+    EXPECT_EQ(ret, DH_FWK_SUCCESS);
+
+    // Simulate UninitCompSink erasing the handler while the detached init thread
+    // has not been scheduled yet.
+    ComponentManager::GetInstance().compSink_.erase(DHType::CAMERA);
+
+    ASSERT_NE(sinkResult.find(DHType::CAMERA), sinkResult.end());
+    auto status = sinkResult[DHType::CAMERA].wait_for(std::chrono::seconds(2));
+    EXPECT_EQ(status, std::future_status::ready);
+    EXPECT_EQ(sinkResult[DHType::CAMERA].get(), DH_FWK_SUCCESS);
+    // The detached thread must not re-insert a nullptr entry into compSink_.
+    EXPECT_TRUE(ComponentManager::GetInstance().compSink_.find(DHType::CAMERA)
+        == ComponentManager::GetInstance().compSink_.end());
+}
+
+/**
+ * @tc.name: StartSource_SnapshotAfterErase_001
+ * @tc.desc: Verify the detached InitSource thread uses the handler snapshot instead
+ *           of compSource_: erasing the map entry right after StartSource must not
+ *           crash the thread nor re-insert a nullptr entry into compSource_.
+ * @tc.type: FUNC
+ * @tc.require: AR000GHSJM
+ */
+HWTEST_F(ComponentManagerTestExt, StartSource_SnapshotAfterErase_001, testing::ext::TestSize.Level1)
+{
+    ASSERT_TRUE(componentLoader_ != nullptr);
+    ASSERT_TRUE(dhContext_ != nullptr);
+    ASSERT_TRUE(versionManager_ != nullptr);
+
+    EXPECT_CALL(*versionManager_, GetCompVersion(_, _, _)).Times(AtLeast(1));
+    auto sourcePtr = std::make_shared<MockIDistributedHardwareSource>();
+    EXPECT_CALL(*sourcePtr, InitSource(_)).WillRepeatedly(Return(DH_FWK_SUCCESS));
+    ComponentManager::GetInstance().compSource_[DHType::CAMERA] = sourcePtr.get();
+    ActionResult sourceResult;
+    auto ret = ComponentManager::GetInstance().StartSource(DHType::CAMERA, sourceResult);
+    EXPECT_EQ(ret, DH_FWK_SUCCESS);
+
+    // Simulate UninitCompSource erasing the handler while the detached init thread
+    // has not been scheduled yet.
+    ComponentManager::GetInstance().compSource_.erase(DHType::CAMERA);
+
+    ASSERT_NE(sourceResult.find(DHType::CAMERA), sourceResult.end());
+    auto status = sourceResult[DHType::CAMERA].wait_for(std::chrono::seconds(2));
+    EXPECT_EQ(status, std::future_status::ready);
+    EXPECT_EQ(sourceResult[DHType::CAMERA].get(), DH_FWK_SUCCESS);
+    // The detached thread must not re-insert a nullptr entry into compSource_.
+    EXPECT_TRUE(ComponentManager::GetInstance().compSource_.find(DHType::CAMERA)
+        == ComponentManager::GetInstance().compSource_.end());
 }
 } // namespace DistributedHardware
 } // namespace OHOS
