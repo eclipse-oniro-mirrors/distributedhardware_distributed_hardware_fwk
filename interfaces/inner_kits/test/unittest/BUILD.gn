@@ -16,8 +16,11 @@ group("kit_test") {
 
   deps = [
     "common/distributedhardwarefwkkit:distributed_hardware_fwk_kit_test",
+    "common/ipc/access_listener_proxy:access_listener_proxy_test",
+    "common/ipc/authorization_result_callback_stub:authorization_result_callback_stub_test",
     "common/ipc/dhfwk_sa_manager:dhfwk_sa_manager_test",
     "common/ipc/distributed_hardware_proxy:DistributedHardwareProxyTest",
+    "common/ipc/get_dh_descriptors_callback_stub:get_dh_descriptors_callback_stub_test",
     "common/ipc/hardware_status_listener_stub:HardwareStatusListenerStubTest",
     "common/ipc/publisher_listener_stub:PublisherListenerStubTest",
   ]

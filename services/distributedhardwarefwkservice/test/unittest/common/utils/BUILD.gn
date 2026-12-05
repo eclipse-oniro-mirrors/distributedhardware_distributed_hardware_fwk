@@ -18,8 +18,10 @@ module_out_path = unittest_output_path
 
 config("module_private_config") {
   include_dirs = [
+    "mock",
     "${utils_path}/include",
     "${common_path}/utils/include",
+    "${common_path}/log/include",
     "${services_path}/distributedhardwarefwkservice/include/utils",
   ]
 }
@@ -105,11 +107,43 @@ ohos_unittest("EventHandlerFactoryTest") {
   ]
 }
 
+ohos_unittest("DhTimerTest") {
+  module_out_path = module_out_path
+
+  sources = [
+    "dh_timer_test.cpp",
+    "dh_timer_stub.cpp",
+    "${services_path}/distributedhardwarefwkservice/src/utils/dh_timer.cpp",
+  ]
+
+  configs = [ ":module_private_config" ]
+
+  defines = [
+    "HI_LOG_ENABLE",
+    "DH_LOG_TAG=\"DhTimerTest\"",
+    "LOG_DOMAIN=0xD004100",
+  ]
+
+  cflags = [
+    "-Wall",
+    "-Werror",
+    "-g3",
+    "-Dprivate=public",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "eventhandler:libeventhandler",
+    "hilog:libhilog",
+  ]
+}
+
 group("dh_context_test") {
   testonly = true
 
   deps = [
     ":DhContextTest",
+    ":DhTimerTest",
     ":EventHandlerFactoryTest",
   ]
 }
