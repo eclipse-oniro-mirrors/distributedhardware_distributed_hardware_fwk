@@ -24,7 +24,7 @@
 
 namespace OHOS {
 namespace DistributedHardware {
-class MockAuthorizationResultCallbackStub : public AuthorizationResultCallbackStub {
+class MockAuthorizationResultCallbackStub final : public AuthorizationResultCallbackStub {
 public:
     MockAuthorizationResultCallbackStub() = default;
     virtual ~MockAuthorizationResultCallbackStub() = default;
@@ -35,12 +35,12 @@ public:
     }
 };
 
-class AuthorizationResultCallbackStubTest : public testing::Test {
+class AuthorizationResultCallbackStubTest final : public testing::Test {
 public:
     static void SetUpTestCase();
     static void TearDownTestCase();
-    virtual void SetUp();
-    virtual void TearDown();
+    void SetUp() override;
+    void TearDown() override;
 
     std::shared_ptr<MockAuthorizationResultCallbackStub> stub_ = nullptr;
 };

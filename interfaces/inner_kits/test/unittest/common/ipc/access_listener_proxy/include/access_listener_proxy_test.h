@@ -25,7 +25,7 @@
 
 namespace OHOS {
 namespace DistributedHardware {
-class MockAccessListenerStub : public IRemoteStub<IAccessListener> {
+class MockAccessListenerStub final : public IRemoteStub<IAccessListener> {
 public:
     void OnRequestHardwareAccess(const std::string &requestId, AuthDeviceInfo info,
         const DHType dhType, const std::string &pkgName) override
@@ -37,12 +37,12 @@ public:
     }
 };
 
-class AccessListenerProxyTest : public testing::Test {
+class AccessListenerProxyTest final : public testing::Test {
 public:
     static void SetUpTestCase();
     static void TearDownTestCase();
-    virtual void SetUp();
-    virtual void TearDown();
+    void SetUp() override;
+    void TearDown() override;
 
     sptr<MockAccessListenerStub> stub_ = nullptr;
     std::shared_ptr<AccessListenerProxy> proxy_ = nullptr;

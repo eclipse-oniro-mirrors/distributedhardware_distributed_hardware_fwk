@@ -24,7 +24,7 @@
 
 namespace OHOS {
 namespace DistributedHardware {
-class MockGetDhDescriptorsCallbackStub : public GetDhDescriptorsCallbackStub {
+class MockGetDhDescriptorsCallbackStub final : public GetDhDescriptorsCallbackStub {
 public:
     MockGetDhDescriptorsCallbackStub() = default;
     virtual ~MockGetDhDescriptorsCallbackStub() = default;
@@ -42,12 +42,12 @@ public:
     }
 };
 
-class GetDhDescriptorsCallbackStubTest : public testing::Test {
+class GetDhDescriptorsCallbackStubTest final : public testing::Test {
 public:
     static void SetUpTestCase();
     static void TearDownTestCase();
-    virtual void SetUp();
-    virtual void TearDown();
+    void SetUp() override;
+    void TearDown() override;
 
     std::shared_ptr<MockGetDhDescriptorsCallbackStub> stub_ = nullptr;
 };
