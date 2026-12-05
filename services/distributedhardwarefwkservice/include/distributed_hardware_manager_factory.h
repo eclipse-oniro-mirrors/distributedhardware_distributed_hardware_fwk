@@ -38,6 +38,10 @@ public:
         uint16_t deviceType, int32_t osType);
     int32_t SendOffLineEvent(const std::string &networkId, const std::string &uuid, const std::string &udid,
         uint16_t deviceType);
+    /* DM-truth look-back: query the trusted device list and match the given uuid; if the device
+     * re-onlined while its offline task was running, re-run the full online flow inline. Called
+     * at the end of the offline task, before the all-devices-offline check. */
+    void TriggerReOnlineIfDeviceOnline(const std::string &uuid);
     int32_t GetComponentVersion(std::unordered_map<DHType, std::string> &versionMap);
     void ClearRemoteDeviceMetaInfoData(const std::string &peerudid, const std::string &peeruuid);
     void ClearRemoteDeviceLocalInfoData(const std::string &peeruuid);
@@ -57,6 +61,8 @@ public:
 private:
     bool Init();
     void ExitDHFWK();
+    void ClearDoubleFrameDeviceData(const std::string &networkId, const std::string &uuid,
+        const std::string &udid, int32_t osType);
     int32_t CreateSaStatusHandler();
 
 private:

@@ -62,7 +62,14 @@ OffLineTask::~OffLineTask()
 
 void OffLineTask::DoTask()
 {
-    ffrt::submit([this]() { this->DoTaskInner(); });
+    // Hold a strong reference for the whole DoTaskInner execution: the EventBus lambda that kept
+    // this task alive is released as soon as DoTask returns, so the TaskBoard entry is the last
+    // strong reference while DoTaskInner runs. DoTaskInner removes itself from the TaskBoard
+    // near its end; with a raw `this` capture the object would destroy itself inside RemoveTask
+    // and the subsequent member reads (GetUUID/GetNetworkId/GetUDID for the re-online
+    // look-back) would use freed memory (use-after-free, observed as garbage "prefixed" ids).
+    std::shared_ptr<OffLineTask> self = std::static_pointer_cast<OffLineTask>(shared_from_this());
+    ffrt::submit([self]() { self->DoTaskInner(); });
 }
 
 void OffLineTask::DoTaskInner()
@@ -105,17 +112,27 @@ void OffLineTask::DoTaskInner()
     this->SetTaskState(TaskState::SUCCESS);
     DHLOGI("Finish OffLine task, remove it, id: %{public}s", GetId().c_str());
     TaskBoard::GetInstance().RemoveTask(this->GetId());
-    int32_t retryCount = 0;
-    if (DHContext::GetInstance().GetRealTimeOnlineDeviceCount() == 0 &&
-        DHContext::GetInstance().GetIsomerismConnectCount() == 0) {
-        while (!TaskBoard::GetInstance().IsAllDisableTaskFinish() && retryCount < RETRY_MAX_TIMES) {
-            retryCount++;
-            usleep(USLEEP_TIME);
-            DHLOGI("judge disable task is finished, retryCount = %{public}d", retryCount);
-        }
-        DHLOGI("all devices are offline and all disable tasks are finished, start to free the resource");
-        DistributedHardwareManagerFactory::GetInstance().UnInit();
+    // DM-truth look-back: if the device re-onlined while this task was running, replay the full
+    // online flow now — after CLEAR_OFFLINE_INFO (no interleaving with offline steps) and before
+    // the all-devices-offline check below (so the re-onlined device is counted).
+    DistributedHardwareManagerFactory::GetInstance().TriggerReOnlineIfDeviceOnline(GetUUID());
+    FreeResourceIfAllDevicesOffline();
+}
+
+void OffLineTask::FreeResourceIfAllDevicesOffline()
+{
+    if (DHContext::GetInstance().GetRealTimeOnlineDeviceCount() != 0 ||
+        DHContext::GetInstance().GetIsomerismConnectCount() != 0) {
+        return;
     }
+    int32_t retryCount = 0;
+    while (!TaskBoard::GetInstance().IsAllDisableTaskFinish() && retryCount < RETRY_MAX_TIMES) {
+        retryCount++;
+        usleep(USLEEP_TIME);
+        DHLOGI("judge disable task is finished, retryCount = %{public}d", retryCount);
+    }
+    DHLOGI("all devices are offline and all disable tasks are finished, start to free the resource");
+    DistributedHardwareManagerFactory::GetInstance().UnInit();
 }
 
 void OffLineTask::CreateDisableTask()

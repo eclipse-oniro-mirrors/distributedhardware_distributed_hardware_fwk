@@ -36,6 +36,10 @@ public:
 private:
     /* OffLineTask should wait until all Disable task finish, we run it in a independent thread */
     void DoTaskInner();
+    /* After the offline task finishes: if no device is online any more, wait for all disable
+     * tasks and release the SA resources. Runs after the re-online look-back, so a re-onlined
+     * device is counted and the SA is not torn down spuriously. */
+    void FreeResourceIfAllDevicesOffline();
     /* create disable tasks for off line device */
     void CreateDisableTask();
     /* wait until all disable tasks finish or timeout */

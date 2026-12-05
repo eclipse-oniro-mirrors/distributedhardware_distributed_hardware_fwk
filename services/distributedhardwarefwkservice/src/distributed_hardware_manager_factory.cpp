@@ -173,6 +173,18 @@ bool DistributedHardwareManagerFactory::IsInit()
     return isInit_.load();
 }
 
+void DistributedHardwareManagerFactory::ClearDoubleFrameDeviceData(const std::string &networkId,
+    const std::string &uuid, const std::string &udid, int32_t osType)
+{
+    if (osType != OLD_HO_DEVICE_TYPE && osType != NEW_HO_DEVICE_TYPE) {
+        return;
+    }
+    DHLOGE("double frame device, networkId = %{public}s, uuid = %{public}s, udid = %{public}s, need clear data.",
+        GetAnonyString(networkId).c_str(), GetAnonyString(uuid).c_str(), GetAnonyString(udid).c_str());
+    ClearRemoteDeviceMetaInfoData(udid, uuid);
+    ClearRemoteDeviceLocalInfoData(uuid);
+}
+
 int32_t DistributedHardwareManagerFactory::SendOnLineEvent(const std::string &networkId, const std::string &uuid,
     const std::string &udid, uint16_t deviceType, int32_t osType)
 {
@@ -184,18 +196,24 @@ int32_t DistributedHardwareManagerFactory::SendOnLineEvent(const std::string &ne
         DHLOGE("SendOnLineEvent setname failed.");
     }
 
-    if (flagUnInit_.load()) {
+    // The flag gate passes the event through when the uuid entry is still present: that means an
+    // offline task for the device is in flight, and rejecting here would drop the re-online
+    // event's state restoration (the replay at the offline-task end also clears flagUnInit_).
+    if (flagUnInit_.load() && !DHContext::GetInstance().IsDeviceOnline(uuid)) {
         DHLOGE("is in uniniting, can not process online event.");
         return ERR_DH_FWK_HARDWARE_MANAGER_INIT_FAILED;
     }
 
+    // Re-add the real-time record BEFORE the already-online rejection: a re-online event arriving
+    // while the offline task is still running is still rejected, but the record survives that
+    // task (which only removes the uuid entry), keeping networkId-based queries working.
+    DHContext::GetInstance().AddRealTimeOnlineDeviceNetworkId(networkId);
     if (DHContext::GetInstance().IsDeviceOnline(uuid)) {
         DHLOGW("device is already online, uuid = %{public}s", GetAnonyString(uuid).c_str());
         return ERR_DH_FWK_HARDWARE_MANAGER_DEVICE_REPEAT_ONLINE;
     }
 
     DHContext::GetInstance().AddOnlineDevice(udid, uuid, networkId);
-    DHContext::GetInstance().AddRealTimeOnlineDeviceNetworkId(networkId);
     DHContext::GetInstance().AddOnlineDeviceType(networkId, deviceType);
     DHContext::GetInstance().AddOnlineDeviceOSType(networkId, osType);
 
@@ -211,12 +229,7 @@ int32_t DistributedHardwareManagerFactory::SendOnLineEvent(const std::string &ne
         DelaySaStatusTask();
     }
 
-    if (osType == OLD_HO_DEVICE_TYPE || osType == NEW_HO_DEVICE_TYPE) {
-        DHLOGE("double frame device, networkId = %{public}s, uuid = %{public}s, udid = %{public}s, need clear data.",
-            GetAnonyString(networkId).c_str(), GetAnonyString(uuid).c_str(), GetAnonyString(udid).c_str());
-        ClearRemoteDeviceMetaInfoData(udid, uuid);
-        ClearRemoteDeviceLocalInfoData(uuid);
-    }
+    ClearDoubleFrameDeviceData(networkId, uuid, udid, osType);
     auto onlineResult = DistributedHardwareManager::GetInstance().SendOnLineEvent(networkId, uuid, udid, deviceType);
     if (onlineResult != DH_FWK_SUCCESS) {
         DHLOGE("online failed, errCode = %{public}d", onlineResult);
@@ -254,6 +267,49 @@ int32_t DistributedHardwareManagerFactory::SendOffLineEvent(const std::string &n
         DHLOGE("offline failed, errCode = %{public}d", offlineResult);
     }
     return DH_FWK_SUCCESS;
+}
+
+void DistributedHardwareManagerFactory::TriggerReOnlineIfDeviceOnline(const std::string &uuid)
+{
+    if (!IsIdLengthValid(uuid)) {
+        DHLOGE("invalid uuid, skip online look-back");
+        return;
+    }
+    DHLOGI("look back online state after offline task, uuid = %{public}s", GetAnonyString(uuid).c_str());
+    std::vector<DmDeviceInfo> deviceList;
+    DeviceManager::GetInstance().GetTrustedDeviceList(DH_FWK_PKG_NAME, "", deviceList);
+    if (deviceList.size() > MAX_ONLINE_DEVICE_SIZE) {
+        DHLOGE("DeviceList size is invalid!");
+        return;
+    }
+    DHLOGI("trusted online device list size: %{public}zu", deviceList.size());
+    for (const auto &deviceInfo : deviceList) {
+        const std::string networkId = std::string(deviceInfo.networkId,
+            strnlen(deviceInfo.networkId, DM_MAX_DEVICE_ID_LEN));
+        if (GetUUIDByDm(networkId) != uuid) {
+            continue;
+        }
+        // The device re-onlined while its offline task was running. The pending uninit premise
+        // ("no online device") no longer holds, so clear the flag or the replay would be rejected
+        // as "is in uniniting". Called inline before the all-devices-offline check of the offline
+        // task, so the re-onlined device is counted and the SA is not torn down spuriously.
+        DHLOGI("device re-onlined during offline task, replay online event, networkId = %{public}s, "
+            "uuid = %{public}s", GetAnonyString(networkId).c_str(), GetAnonyString(uuid).c_str());
+        flagUnInit_.store(false);
+        std::string udid = GetUDIDByDm(networkId);
+        if (udid.empty()) {
+            DHLOGE("resolve udid by networkId failed, replay will be rejected as invalid param, "
+                "networkId = %{public}s", GetAnonyString(networkId).c_str());
+        }
+        int32_t osType = GetDeviceSystemType(deviceInfo.extraData);
+        int32_t ret = SendOnLineEvent(networkId, uuid, udid, deviceInfo.deviceTypeId, osType);
+        if (ret != DH_FWK_SUCCESS) {
+            DHLOGE("replay online event failed, errCode = %{public}d", ret);
+        }
+        return;
+    }
+    DHLOGI("device not online per trusted list, skip replay, uuid = %{public}s",
+        GetAnonyString(uuid).c_str());
 }
 
 int32_t DistributedHardwareManagerFactory::GetComponentVersion(std::unordered_map<DHType, std::string> &versionMap)
