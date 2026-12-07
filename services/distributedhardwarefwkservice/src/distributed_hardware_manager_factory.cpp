@@ -303,7 +303,11 @@ void DistributedHardwareManagerFactory::TriggerReOnlineIfDeviceOnline(const std:
         }
         int32_t osType = GetDeviceSystemType(deviceInfo.extraData);
         int32_t ret = SendOnLineEvent(networkId, uuid, udid, deviceInfo.deviceTypeId, osType);
-        if (ret != DH_FWK_SUCCESS) {
+        if (ret == ERR_DH_FWK_HARDWARE_MANAGER_DEVICE_REPEAT_ONLINE) {
+            // Expected when the uuid entry was kept by the WaitDisableTaskFinish guard: the
+            // device state is already consistent, only the flag needed clearing.
+            DHLOGI("device already re-registered, replay flow skipped");
+        } else if (ret != DH_FWK_SUCCESS) {
             DHLOGE("replay online event failed, errCode = %{public}d", ret);
         }
         return;
