@@ -227,6 +227,16 @@ void OffLineTask::WaitDisableTaskFinish()
     std::unique_lock<std::mutex> waitLock(unFinishTaskMtx_);
     finishCondVar_.wait(waitLock, [&] { return this->unFinishChildrenTasks_.empty(); });
     DHLOGI("all disable task finish");
+    // Guard: a re-online event arriving while this offline task was running re-added the
+    // real-time record (SendOnLineEvent restores it before the already-online rejection).
+    // Keep the uuid entry in that case: removing it here and re-adding it at the tail replay
+    // would leave a window in which uuid/networkId-based requests are rejected, and the entry
+    // stays consistent with the real-time record until the device's next offline cycle.
+    if (DHContext::GetInstance().IsRealTimeOnlineDevice(GetNetworkId())) {
+        DHLOGI("device re-onlined during offline task, keep the uuid entry, networkId = %{public}s",
+            GetAnonyString(GetNetworkId()).c_str());
+        return;
+    }
     DHContext::GetInstance().RemoveOnlineDeviceIdEntryByNetworkId(GetNetworkId());
 }
 
