@@ -18,9 +18,13 @@
 
 namespace OHOS {
 namespace DistributedHardware {
+namespace {
+    constexpr size_t MAX_ID_LENGTH = 1024;
+    constexpr size_t ANONYMOUS_KEEP_CHARS = 2;
+}
 bool IsIdLengthValid(const std::string &inputID)
 {
-    if (inputID.empty() || inputID.length() > 1024) {
+    if (inputID.empty() || inputID.length() > MAX_ID_LENGTH) {
         return false;
     }
     return true;
@@ -28,10 +32,10 @@ bool IsIdLengthValid(const std::string &inputID)
 
 std::string GetAnonyString(const std::string &value)
 {
-    if (value.empty() || value.length() <= 2) {
+    if (value.empty() || value.length() <= ANONYMOUS_KEEP_CHARS) {
         return "**";
     }
-    return value.substr(0, 2) + "**" + value.substr(value.length() - 2);
+    return value.substr(0, ANONYMOUS_KEEP_CHARS) + "**" + value.substr(value.length() - ANONYMOUS_KEEP_CHARS);
 }
 } // namespace DistributedHardware
 } // namespace OHOS

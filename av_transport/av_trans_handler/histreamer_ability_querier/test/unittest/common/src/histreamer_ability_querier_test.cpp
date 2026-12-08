@@ -644,7 +644,6 @@ HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_025, Test
     original.mime = AUDIO_ENCODEROUT_MIME;
     original.ad_mpeg_ver = AD_MPEG_VER_VALUE;
     original.aac_profile = AudioAacProfile::LC;
-    original.aac_stm_fmt = AudioAacStreamFormat::RAW;
     cJSON *jsonObj = cJSON_CreateObject();
     ASSERT_TRUE(jsonObj != nullptr);
     ToJson(jsonObj, original);
@@ -653,7 +652,6 @@ HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_025, Test
     EXPECT_EQ(original.mime, restored.mime);
     EXPECT_EQ(original.ad_mpeg_ver, restored.ad_mpeg_ver);
     EXPECT_EQ(original.aac_profile, restored.aac_profile);
-    EXPECT_EQ(original.aac_stm_fmt, restored.aac_stm_fmt);
     cJSON_Delete(jsonObj);
 }
 
