@@ -69,45 +69,6 @@ extern "C" __attribute__((weak)) IDistributedHardwareSink *GetSinkHardwareHandle
 } // namespace OHOS
 
 using namespace OHOS::DistributedHardware;
-
-#if defined(DHFWK_LITE_CAMERA_SINK_SDK)
-// TASK-5 link closure (contracts C1 v1.1): no camera header include is
-// needed here. Both frozen extern "C" producers are declared by fwk's own
-// headers (already included above) and defined by the camera lite GN deps
-// of this target (services BUILD.gn):
-//   - GetSinkHardwareHandler() -> IDistributedHardwareSink*
-//     (idistributed_hardware_sink.h:113; libdistributed_camera_sink_sdk.so;
-//     consumed by ComponentManager::InitCompSink inside the fwksvr SO --
-//     the executable link satisfies its undefined reference);
-//   - GetHardwareHandler() -> IHardwareHandler*
-//     (ihardware_handler.h:49; libdistributed_camera_handler.so; wrapped
-//     below into the shared_ptr form RegisterStaticSink expects -- the
-//     camera handler singleton is process-lifetime, so the wrapper uses a
-//     no-op deleter, matching C1 "UnregisterStaticSink never destroys").
-#else
-/* Weak reference stub period (TASK-2): undefined weak reference at GLOBAL
- * scope, on purpose. Reasons below.
- * 1. Inside namespace OHOS::DistributedHardware it would collide with the
- *    frozen extern "C" IDistributedHardwareSink* GetSinkHardwareHandler()
- *    producer declared by idistributed_hardware_sink.h (same name/scope,
- *    differing only in return type - not overloadable).
- * 2. As a real declaration in the global scope it HIDES the namespace-scoped
- *    extern "C" name imported by the using-directive above at the unqualified
- *    call site ([namespace.udir]: real declarations hide directive imports).
- * The daemon checks the weak address before calling; this branch is compiled
- * out since TASK-5 (DHFWK_LITE_CAMERA_SINK_SDK enabled in the lite daemon
- * target) and kept only for stub-period rebuilds.
- * Coordination note RESOLVED (TASK-5, contracts C1 v1.1): the camera side
- * exports ONLY the fwk-frozen extern "C" symbols -- GetSinkHardwareHandler()
- * (sink SDK lite, idistributed_hardware_sink.h:113) and GetHardwareHandler()
- * (operator handler lite, ihardware_handler.h:49); no same-name C++ overload
- * exists. The enabled call site wraps GetHardwareHandler() for
- * RegisterStaticSink(DHType::CAMERA, handler) -- semantics and the frozen
- * anchor log unchanged.
- */
-__attribute__((weak)) std::shared_ptr<OHOS::DistributedHardware::IHardwareHandler> GetSinkHardwareHandler();
-#endif
-
 namespace {
     constexpr int32_t SLEEP_INTERVAL_SECONDS = 10;
     constexpr const char *DHFWK_PKG_NAME = "distributed_hardware_fwk";
@@ -164,57 +125,61 @@ namespace {
         .onHichainProofException = nullptr,
     };
 
-    // DD-3 (contracts C1): static sink registration replaces the old-fork
-    // InitSink direct-pull segment. RegisterStaticSink initializes the
-    // handler and records it in staticSinkMap_; the ENABLE_SINK task chain
-    // later reuses the registry via InitCompSink (no dlopen path).
+    constexpr const char *CAMERA_HANDLER_LIB = "libdistributed_camera_handler.so";
+    constexpr const char *CAMERA_SINK_LIB = "libdistributed_camera_sink_sdk.so";
+    constexpr const char *CAMERA_HANDLER_SYMBOL = "GetHardwareHandler";
+    constexpr const char *CAMERA_SINK_SYMBOL = "GetSinkHardwareHandler";
+    using GetHardwareHandlerFn = IHardwareHandler *(*)();
+    using GetSinkHardwareHandlerFn = IDistributedHardwareSink *(*)();
+
     void RegisterCameraStaticSink()
     {
-#if defined(DHFWK_LITE_CAMERA_SINK_SDK)
-        // C1 v1.1: the camera operator handler lite defines the fwk-frozen
-        // extern "C" IHardwareHandler* GetHardwareHandler(); wrap the
-        // process-lifetime singleton (no-op deleter) for the registry.
-        for (int32_t i = 0; i < INIT_MAX_RETRY; i++) {
-            IHardwareHandler *rawHandler = GetHardwareHandler();
-            if (rawHandler != nullptr) {
-                std::shared_ptr<IHardwareHandler> handler(rawHandler, [](IHardwareHandler *) {});
-                int32_t ret = ComponentManager::GetInstance().RegisterStaticSink(DHType::CAMERA, handler);
-                if (ret == DH_FWK_SUCCESS) {
-                    DHLOGI("RegisterStaticSink CAMERA ok");
-                    return;
-                }
-                DHLOGE("dhfwk_daemon: RegisterStaticSink failed, ret=%{public}d, retry %{public}d/%{public}d",
-                    ret, i + 1, INIT_MAX_RETRY);
-            } else {
-                DHLOGE("dhfwk_daemon: GetHardwareHandler returned null, retry %{public}d/%{public}d",
-                    i + 1, INIT_MAX_RETRY);
-            }
-            sleep(RETRY_INTERVAL_SEC);
-        }
-        DHLOGE("dhfwk_daemon: RegisterStaticSink CAMERA failed after %{public}d retries", INIT_MAX_RETRY);
-#else
-        if (::GetSinkHardwareHandler == nullptr) {
-            DHLOGW("dhfwk_daemon: camera sink SDK not linked (stub period), skip RegisterStaticSink");
+        static bool cameraRegistered = false;
+        static void *handlerHandle = nullptr;
+        static void *sinkHandle = nullptr;
+        if (cameraRegistered) {
+            DHLOGI("dhfwk_daemon: CAMERA static sink already registered, skip.");
             return;
         }
-        for (int32_t i = 0; i < INIT_MAX_RETRY; i++) {
-            auto handler = ::GetSinkHardwareHandler();
-            if (handler != nullptr) {
-                int32_t ret = ComponentManager::GetInstance().RegisterStaticSink(DHType::CAMERA, handler);
-                if (ret == DH_FWK_SUCCESS) {
-                    DHLOGI("RegisterStaticSink CAMERA ok");
-                    return;
-                }
-                DHLOGE("dhfwk_daemon: RegisterStaticSink failed, ret=%{public}d, retry %{public}d/%{public}d",
-                    ret, i + 1, INIT_MAX_RETRY);
-            } else {
-                DHLOGE("dhfwk_daemon: GetSinkHardwareHandler returned null, retry %{public}d/%{public}d",
-                    i + 1, INIT_MAX_RETRY);
+        if (handlerHandle == nullptr) {
+            handlerHandle = dlopen(CAMERA_HANDLER_LIB, RTLD_NOW | RTLD_NODELETE);
+            if (handlerHandle == nullptr) {
+                DHLOGE("dlopen camera handler failed: %{public}s", dlerror());
+                return;
             }
-            sleep(RETRY_INTERVAL_SEC);
         }
-        DHLOGE("dhfwk_daemon: RegisterStaticSink CAMERA failed after %{public}d retries", INIT_MAX_RETRY);
-#endif
+        if (sinkHandle == nullptr) {
+            sinkHandle = dlopen(CAMERA_SINK_LIB, RTLD_NOW | RTLD_NODELETE);
+            if (sinkHandle == nullptr) {
+                DHLOGE("dlopen camera sink failed: %{public}s", dlerror());
+                return;
+            }
+        }
+        auto getHandler = reinterpret_cast<GetHardwareHandlerFn>(dlsym(handlerHandle, CAMERA_HANDLER_SYMBOL));
+        if (getHandler == nullptr) {
+            DHLOGE("dlsym camera handler symbol failed: %{public}s", dlerror());
+            return;
+        }
+        auto getSink = reinterpret_cast<GetSinkHardwareHandlerFn>(dlsym(sinkHandle, CAMERA_SINK_SYMBOL));
+        if (getSink == nullptr) {
+            DHLOGE("dlsym camera sink symbol failed: %{public}s", dlerror());
+            return;
+        }
+        IHardwareHandler *rawHandler = getHandler();
+        IDistributedHardwareSink *rawSink = getSink();
+        if (rawHandler == nullptr || rawSink == nullptr) {
+            DHLOGE("dhfwk_daemon: camera handler/sink factory returned null");
+            return;
+        }
+        std::shared_ptr<IHardwareHandler> handler(rawHandler, [](IHardwareHandler *) {});
+        std::shared_ptr<IDistributedHardwareSink> sink(rawSink, [](IDistributedHardwareSink *) {});
+        int32_t ret = ComponentManager::GetInstance().RegisterStaticSink(DHType::CAMERA, handler, sink);
+        if (ret == DH_FWK_SUCCESS) {
+            cameraRegistered = true;
+            DHLOGI("RegisterStaticSink CAMERA ok");
+        } else {
+            DHLOGE("dhfwk_daemon: RegisterStaticSink CAMERA failed, ret=%{public}d", ret);
+        }
     }
 
     // SR-5 TASK-3b: AUDIO lite handler/sink factories are loaded at runtime with
@@ -225,7 +190,6 @@ namespace {
     constexpr const char *AUDIO_SINK_LIB = "libdistributed_audio_sink_sdk.so";
     constexpr const char *AUDIO_HANDLER_SYMBOL = "GetAudioHardwareHandler";
     constexpr const char *AUDIO_SINK_SYMBOL = "GetAudioSinkHardwareHandler";
-
     using GetAudioHardwareHandlerFn = IHardwareHandler *(*)();
     using GetAudioSinkHardwareHandlerFn = IDistributedHardwareSink *(*)();
 

@@ -18,7 +18,6 @@
 #include <unistd.h>
 
 #include "anonymous_string.h"
-#include "camera_hal_ready_gate.h"
 #include "component_loader.h"
 #include "constants.h"
 #include "device_type.h"
@@ -51,20 +50,15 @@ void LocalHardwareManager::InitSingleHardware(DHType dhType)
         DHLOGE("GetHardwareHandler %{public}#X failed", dhType);
         return;
     }
-    if (dhType == DHType::CAMERA) {
-        ReadyGateResult gate = WaitCameraHalReady();
-        if (gate.ready) {
-            DHLOGI("camera HAL ready gate passed, probes: %{public}u", gate.probes);
-        } else {
-            DHLOGE("camera HAL ready gate timeout after %{public}u probes, "
-                "proceed anyway (EX2 degradation)", gate.probes);
-        }
-    }
     if (hardwareHandler->Initialize() != DH_FWK_SUCCESS) {
         DHLOGE("Initialize %{public}#X failed", dhType);
         return;
     }
-    QueryLocalHardware(dhType, hardwareHandler);
+    if (dhType != DHType::CAMERA) {
+        QueryLocalHardware(dhType, hardwareHandler);
+    } else {
+        DHLOGI("skip QueryLocalHardware for CAMERA at boot, deferred to online RefreshLocalDHItems");
+    }
     if (!hardwareHandler->IsSupportPlugin()) {
         DHLOGI("hardwareHandler is not support hot swap plugin, release!");
         ComponentLoader::GetInstance().ReleaseHardwareHandler(dhType);
