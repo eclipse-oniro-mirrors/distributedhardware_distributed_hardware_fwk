@@ -42,7 +42,7 @@ public:
     }
 };
 
-class GetDhDescriptorsCallbackStubTest final : public testing::Test {
+class GetDhDescriptorsCallbackStubTest : public testing::Test {
 public:
     static void SetUpTestCase();
     static void TearDownTestCase();

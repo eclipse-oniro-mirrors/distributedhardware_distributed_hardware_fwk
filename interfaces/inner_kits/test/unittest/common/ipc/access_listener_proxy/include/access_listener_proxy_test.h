@@ -37,7 +37,7 @@ public:
     }
 };
 
-class AccessListenerProxyTest final : public testing::Test {
+class AccessListenerProxyTest : public testing::Test {
 public:
     static void SetUpTestCase();
     static void TearDownTestCase();

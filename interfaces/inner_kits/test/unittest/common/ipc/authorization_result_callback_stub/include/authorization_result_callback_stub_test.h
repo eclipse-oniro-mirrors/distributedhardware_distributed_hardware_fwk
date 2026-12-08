@@ -35,7 +35,7 @@ public:
     }
 };
 
-class AuthorizationResultCallbackStubTest final : public testing::Test {
+class AuthorizationResultCallbackStubTest : public testing::Test {
 public:
     static void SetUpTestCase();
     static void TearDownTestCase();
