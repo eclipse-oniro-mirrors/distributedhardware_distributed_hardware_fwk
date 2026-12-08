@@ -125,8 +125,16 @@ void OffLineTask::WaitDisableTaskFinish()
 {
     DHLOGI("start wait disable task finish");
     std::unique_lock<std::mutex> waitLock(unFinishTaskMtx_);
-    finishCondVar_.wait(waitLock, [&] { return this->unFinishChildrenTasks_.empty(); });
-    DHLOGI("all disable task finish");
+    constexpr int32_t WAIT_DISABLE_TIMEOUT_SECONDS = 5;
+    bool finished = finishCondVar_.wait_for(waitLock,
+        std::chrono::seconds(WAIT_DISABLE_TIMEOUT_SECONDS),
+        [&] { return this->unFinishChildrenTasks_.empty(); });
+    if (!finished) {
+        DHLOGE("wait disable task finish timeout after %{public}ds, remaining children: %{public}zu",
+            WAIT_DISABLE_TIMEOUT_SECONDS, unFinishChildrenTasks_.size());
+    } else {
+        DHLOGI("all disable task finish");
+    }
     DHContext::GetInstance().RemoveOnlineDeviceIdEntryByNetworkId(GetNetworkId());
 }
 

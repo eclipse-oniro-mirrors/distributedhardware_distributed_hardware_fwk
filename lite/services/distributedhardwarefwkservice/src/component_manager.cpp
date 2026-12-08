@@ -1800,22 +1800,13 @@ int32_t ComponentManager::InitCompSink(DHType dhType)
     // DD-3/D3 (contracts C1): static sink registry is the ONLY sink path on
     // lite — the ComponentLoader::GetSink dlopen/dlsym branch is removed.
     // Unregistered types fail explicitly (BR8).
-    std::shared_ptr<IHardwareHandler> staticHandler = nullptr;
     std::shared_ptr<IDistributedHardwareSink> staticSink = nullptr;
     {
         std::lock_guard<std::mutex> staticLock(staticSinkMutex_);
-        auto staticIter = staticSinkMap_.find(dhType);
-        if (staticIter != staticSinkMap_.end()) {
-            staticHandler = staticIter->second;
-        }
         auto sinkIter = staticSinkInstanceMap_.find(dhType);
         if (sinkIter != staticSinkInstanceMap_.end()) {
             staticSink = sinkIter->second;
         }
-    }
-    if (staticHandler == nullptr) {
-        DHLOGE("No static sink registered, compType = %{public}#X (dlopen sink path removed on lite).", dhType);
-        return ERR_DH_FWK_LOADER_HANDLER_IS_NULL;
     }
     if (staticSink != nullptr) {
         // SR-5 (contracts §1/§2): per-DHType sink instance registered through
@@ -1823,10 +1814,8 @@ int32_t ComponentManager::InitCompSink(DHType dhType)
         sinkPtr = staticSink.get();
         DHLOGI("InitCompSink: use per-type static sink, compType = %{public}#X.", dhType);
     } else {
-        // Legacy 2-arg registration (CAMERA): keep the frozen global producer
-        // path unchanged (contracts C1 v1.1 anchor behavior).
-        sinkPtr = GetSinkHardwareHandler();
-        DHLOGI("InitCompSink: use legacy global sink producer, compType = %{public}#X.", dhType);
+        DHLOGE("InitCompSink: no per-type static sink, compType = %{public}#X.", dhType);
+        return ERR_DH_FWK_LOADER_HANDLER_IS_NULL;
     }
     if (sinkPtr == nullptr) {
         DHLOGE("sinkPtr is null, compType = %{public}#X.", dhType);
@@ -1852,33 +1841,20 @@ int32_t ComponentManager::InitCompSink(DHType dhType)
 int32_t ComponentManager::ResolveSinkPtr(DHType dhType, IDistributedHardwareSink *&sinkPtr,
     bool &needReleaseDlopenSink)
 {
-    std::shared_ptr<IHardwareHandler> staticHandler = nullptr;
     std::shared_ptr<IDistributedHardwareSink> staticSink = nullptr;
     {
         std::lock_guard<std::mutex> staticLock(staticSinkMutex_);
-        auto staticIter = staticSinkMap_.find(dhType);
-        if (staticIter != staticSinkMap_.end()) {
-            staticHandler = staticIter->second;
-        }
         auto sinkIter = staticSinkInstanceMap_.find(dhType);
         if (sinkIter != staticSinkInstanceMap_.end()) {
             staticSink = sinkIter->second;
         }
     }
-    int32_t ret = DH_FWK_SUCCESS;
     if (staticSink != nullptr) {
         sinkPtr = staticSink.get();
         DHLOGI("UninitCompSink: use per-type static sink, compType = %{public}#X.", dhType);
-    } else if (staticHandler != nullptr) {
-        sinkPtr = GetSinkHardwareHandler();
-        DHLOGI("UninitCompSink: use legacy global sink producer, compType = %{public}#X.", dhType);
     } else {
-        ret = ComponentLoader::GetInstance().GetSink(dhType, sinkPtr);
-        needReleaseDlopenSink = true;
-        if (ret != DH_FWK_SUCCESS) {
-            DHLOGE("GetSinkPtr failed, compType = %{public}#X, ret = %{public}d.", dhType, ret);
-            return ret;
-        }
+        DHLOGE("UninitCompSink: no static sink registered, compType = %{public}#X.", dhType);
+        return ERR_DH_FWK_LOADER_HANDLER_IS_NULL;
     }
     return DH_FWK_SUCCESS;
 }

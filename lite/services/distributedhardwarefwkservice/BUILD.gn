@@ -175,11 +175,9 @@
       # producers are declared by fwk's own frozen headers
       # (idistributed_hardware_sink.h / ihardware_handler.h, already on the
       # include path).
-      defines = _lite_defines + [ "DHFWK_LITE_CAMERA_SINK_SDK" ]
+      defines = _lite_defines
       deps = _lite_deps + [
         ":distributedhardwarefwksvr",
-        "//foundation/distributedhardware/distributed_camera/interfaces/inner_kits/native_cpp/camera_sink:distributed_camera_sink_sdk",
-        "//foundation/distributedhardware/distributed_camera/services/cameraservice/cameraoperator/handler:distributed_camera_handler",
       ]
       sources = [ "src/dhfwk_daemon_main.cpp" ]
 
