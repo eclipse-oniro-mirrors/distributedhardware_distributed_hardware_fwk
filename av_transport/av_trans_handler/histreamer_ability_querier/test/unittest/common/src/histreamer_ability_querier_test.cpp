@@ -610,5 +610,361 @@ HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_023, Test
     EXPECT_TRUE(videoDecoder.outs.empty());
     cJSON_Delete(jsonObject2);
 }
+
+/**
+ * @tc.name: histreamer_ability_querier_test_024
+ * @tc.desc: Verify ToJson and FromJson round-trip for AudioEncoderIn
+ * @tc.type: FUNC
+ * @tc.require: issuelI7MJPJ
+ */
+HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_024, TestSize.Level1)
+{
+    AudioEncoderIn original;
+    original.mime = AUDIO_ENCODERIN_MIME;
+    original.sample_rate = {96000, 88200, 64000, 48000, 44100, 32000};
+    cJSON *jsonObj = cJSON_CreateObject();
+    ASSERT_TRUE(jsonObj != nullptr);
+    ToJson(jsonObj, original);
+    AudioEncoderIn restored;
+    FromJson(jsonObj, restored);
+    EXPECT_EQ(original.mime, restored.mime);
+    EXPECT_EQ(original.sample_rate.size(), restored.sample_rate.size());
+    cJSON_Delete(jsonObj);
+}
+
+/**
+ * @tc.name: histreamer_ability_querier_test_025
+ * @tc.desc: Verify ToJson and FromJson round-trip for AudioEncoderOut
+ * @tc.type: FUNC
+ * @tc.require: issuelI7MJPJ
+ */
+HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_025, TestSize.Level1)
+{
+    AudioEncoderOut original;
+    original.mime = AUDIO_ENCODEROUT_MIME;
+    original.ad_mpeg_ver = AD_MPEG_VER_VALUE;
+    original.aac_profile = AudioAacProfile::LC;
+    cJSON *jsonObj = cJSON_CreateObject();
+    ASSERT_TRUE(jsonObj != nullptr);
+    ToJson(jsonObj, original);
+    AudioEncoderOut restored;
+    FromJson(jsonObj, restored);
+    EXPECT_EQ(original.mime, restored.mime);
+    EXPECT_EQ(original.ad_mpeg_ver, restored.ad_mpeg_ver);
+    EXPECT_EQ(original.aac_profile, restored.aac_profile);
+    cJSON_Delete(jsonObj);
+}
+
+/**
+ * @tc.name: histreamer_ability_querier_test_026
+ * @tc.desc: Verify ToJson and FromJson round-trip for AudioEncoder
+ * @tc.type: FUNC
+ * @tc.require: issuelI7MJPJ
+ */
+HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_026, TestSize.Level1)
+{
+    AudioEncoder original;
+    original.name = AUDIO_ENCODER_NAME;
+    AudioEncoderIn in;
+    in.mime = AUDIO_ENCODERIN_MIME;
+    in.sample_rate = {48000, 44100};
+    original.ins.push_back(in);
+    AudioEncoderOut out;
+    out.mime = AUDIO_ENCODEROUT_MIME;
+    out.ad_mpeg_ver = AD_MPEG_VER_VALUE;
+    original.outs.push_back(out);
+    cJSON *jsonObj = cJSON_CreateObject();
+    ASSERT_TRUE(jsonObj != nullptr);
+    ToJson(jsonObj, original);
+    AudioEncoder restored;
+    FromJson(jsonObj, restored);
+    EXPECT_EQ(original.name, restored.name);
+    EXPECT_EQ(original.ins.size(), restored.ins.size());
+    EXPECT_EQ(original.outs.size(), restored.outs.size());
+    if (!restored.ins.empty()) {
+        EXPECT_EQ(original.ins[0].mime, restored.ins[0].mime);
+    }
+    if (!restored.outs.empty()) {
+        EXPECT_EQ(original.outs[0].mime, restored.outs[0].mime);
+    }
+    cJSON_Delete(jsonObj);
+}
+
+/**
+ * @tc.name: histreamer_ability_querier_test_027
+ * @tc.desc: Verify ToJson and FromJson round-trip for AudioDecoderIn
+ * @tc.type: FUNC
+ * @tc.require: issuelI7MJPJ
+ */
+HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_027, TestSize.Level1)
+{
+    AudioDecoderIn original;
+    original.mime = AUDIO_DECODERIN_MIME;
+    original.channel_layout = {
+        AudioChannelLayout::CH_2POINT1,
+        AudioChannelLayout::SURROUND,
+    };
+    cJSON *jsonObj = cJSON_CreateObject();
+    ASSERT_TRUE(jsonObj != nullptr);
+    ToJson(jsonObj, original);
+    AudioDecoderIn restored;
+    FromJson(jsonObj, restored);
+    EXPECT_EQ(original.mime, restored.mime);
+    EXPECT_EQ(original.channel_layout.size(), restored.channel_layout.size());
+    cJSON_Delete(jsonObj);
+}
+
+/**
+ * @tc.name: histreamer_ability_querier_test_028
+ * @tc.desc: Verify ToJson and FromJson round-trip for AudioDecoderOut
+ * @tc.type: FUNC
+ * @tc.require: issuelI7MJPJ
+ */
+HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_028, TestSize.Level1)
+{
+    AudioDecoderOut original;
+    original.mime = AUDIO_DECODEROUT_MIME;
+    original.sample_fmt = {AudioSampleFormat::S16, AudioSampleFormat::S32};
+    cJSON *jsonObj = cJSON_CreateObject();
+    ASSERT_TRUE(jsonObj != nullptr);
+    ToJson(jsonObj, original);
+    AudioDecoderOut restored;
+    FromJson(jsonObj, restored);
+    EXPECT_EQ(original.mime, restored.mime);
+    EXPECT_EQ(original.sample_fmt.size(), restored.sample_fmt.size());
+    cJSON_Delete(jsonObj);
+}
+
+/**
+ * @tc.name: histreamer_ability_querier_test_029
+ * @tc.desc: Verify ToJson and FromJson round-trip for AudioDecoder
+ * @tc.type: FUNC
+ * @tc.require: issuelI7MJPJ
+ */
+HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_029, TestSize.Level1)
+{
+    AudioDecoder original;
+    original.name = AUDIO_DECODER_NAME;
+    AudioDecoderIn in;
+    in.mime = AUDIO_DECODERIN_MIME;
+    in.channel_layout = {AudioChannelLayout::SURROUND};
+    original.ins.push_back(in);
+    AudioDecoderOut out;
+    out.mime = AUDIO_DECODEROUT_MIME;
+    out.sample_fmt = {AudioSampleFormat::S16};
+    original.outs.push_back(out);
+    cJSON *jsonObj = cJSON_CreateObject();
+    ASSERT_TRUE(jsonObj != nullptr);
+    ToJson(jsonObj, original);
+    AudioDecoder restored;
+    FromJson(jsonObj, restored);
+    EXPECT_EQ(original.name, restored.name);
+    EXPECT_EQ(original.ins.size(), restored.ins.size());
+    EXPECT_EQ(original.outs.size(), restored.outs.size());
+    cJSON_Delete(jsonObj);
+}
+
+/**
+ * @tc.name: histreamer_ability_querier_test_030
+ * @tc.desc: Verify ToJson and FromJson round-trip for VideoEncoderIn
+ * @tc.type: FUNC
+ * @tc.require: issuelI7MJPJ
+ */
+HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_030, TestSize.Level1)
+{
+    VideoEncoderIn original;
+    original.mime = VIDEO_ENCODERIN_MIME;
+    original.pixel_fmt = {VideoPixelFormat::YUV410P, VideoPixelFormat::RGBA};
+    cJSON *jsonObj = cJSON_CreateObject();
+    ASSERT_TRUE(jsonObj != nullptr);
+    ToJson(jsonObj, original);
+    VideoEncoderIn restored;
+    FromJson(jsonObj, restored);
+    EXPECT_EQ(original.mime, restored.mime);
+    EXPECT_EQ(original.pixel_fmt.size(), restored.pixel_fmt.size());
+    cJSON_Delete(jsonObj);
+}
+
+/**
+ * @tc.name: histreamer_ability_querier_test_031
+ * @tc.desc: Verify ToJson and FromJson round-trip for VideoEncoderOut
+ * @tc.type: FUNC
+ * @tc.require: issuelI7MJPJ
+ */
+HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_031, TestSize.Level1)
+{
+    VideoEncoderOut original;
+    original.mime = VIDEO_ENCODERIN_MIME;
+    cJSON *jsonObj = cJSON_CreateObject();
+    ASSERT_TRUE(jsonObj != nullptr);
+    ToJson(jsonObj, original);
+    VideoEncoderOut restored;
+    FromJson(jsonObj, restored);
+    EXPECT_EQ(original.mime, restored.mime);
+    cJSON_Delete(jsonObj);
+}
+
+/**
+ * @tc.name: histreamer_ability_querier_test_032
+ * @tc.desc: Verify ToJson and FromJson round-trip for VideoEncoder
+ * @tc.type: FUNC
+ * @tc.require: issuelI7MJPJ
+ */
+HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_032, TestSize.Level1)
+{
+    VideoEncoder original;
+    original.name = VIDEO_ENCODER_NAME;
+    VideoEncoderIn in;
+    in.mime = VIDEO_ENCODERIN_MIME;
+    in.pixel_fmt = {VideoPixelFormat::YUV410P};
+    original.ins.push_back(in);
+    VideoEncoderOut out;
+    out.mime = "video/hevc";
+    original.outs.push_back(out);
+    cJSON *jsonObj = cJSON_CreateObject();
+    ASSERT_TRUE(jsonObj != nullptr);
+    ToJson(jsonObj, original);
+    VideoEncoder restored;
+    FromJson(jsonObj, restored);
+    EXPECT_EQ(original.name, restored.name);
+    EXPECT_EQ(original.ins.size(), restored.ins.size());
+    EXPECT_EQ(original.outs.size(), restored.outs.size());
+    cJSON_Delete(jsonObj);
+}
+
+/**
+ * @tc.name: histreamer_ability_querier_test_033
+ * @tc.desc: Verify ToJson and FromJson round-trip for VideoDecoderIn
+ * @tc.type: FUNC
+ * @tc.require: issuelI7MJPJ
+ */
+HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_033, TestSize.Level1)
+{
+    VideoDecoderIn original;
+    original.mime = VIDEO_DECODERIN_MIME;
+    original.vd_bit_stream_fmt = {VideoBitStreamFormat::AVC1, VideoBitStreamFormat::HEVC};
+    cJSON *jsonObj = cJSON_CreateObject();
+    ASSERT_TRUE(jsonObj != nullptr);
+    ToJson(jsonObj, original);
+    VideoDecoderIn restored;
+    FromJson(jsonObj, restored);
+    EXPECT_EQ(original.mime, restored.mime);
+    EXPECT_EQ(original.vd_bit_stream_fmt.size(), restored.vd_bit_stream_fmt.size());
+    cJSON_Delete(jsonObj);
+}
+
+/**
+ * @tc.name: histreamer_ability_querier_test_034
+ * @tc.desc: Verify ToJson and FromJson round-trip for VideoDecoderOut
+ * @tc.type: FUNC
+ * @tc.require: issuelI7MJPJ
+ */
+HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_034, TestSize.Level1)
+{
+    VideoDecoderOut original;
+    original.mime = VIDEO_DECODEROUT_MIME;
+    original.pixel_fmt = {VideoPixelFormat::YUV410P, VideoPixelFormat::RGBA};
+    cJSON *jsonObj = cJSON_CreateObject();
+    ASSERT_TRUE(jsonObj != nullptr);
+    ToJson(jsonObj, original);
+    VideoDecoderOut restored;
+    FromJson(jsonObj, restored);
+    EXPECT_EQ(original.mime, restored.mime);
+    EXPECT_EQ(original.pixel_fmt.size(), restored.pixel_fmt.size());
+    cJSON_Delete(jsonObj);
+}
+
+/**
+ * @tc.name: histreamer_ability_querier_test_035
+ * @tc.desc: Verify ToJson and FromJson round-trip for VideoDecoder
+ * @tc.type: FUNC
+ * @tc.require: issuelI7MJPJ
+ */
+HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_035, TestSize.Level1)
+{
+    VideoDecoder original;
+    original.name = VIDEO_DECODER_NAME;
+    VideoDecoderIn in;
+    in.mime = VIDEO_DECODERIN_MIME;
+    in.vd_bit_stream_fmt = {VideoBitStreamFormat::HEVC};
+    original.ins.push_back(in);
+    VideoDecoderOut out;
+    out.mime = VIDEO_DECODEROUT_MIME;
+    out.pixel_fmt = {VideoPixelFormat::YUV410P};
+    original.outs.push_back(out);
+    cJSON *jsonObj = cJSON_CreateObject();
+    ASSERT_TRUE(jsonObj != nullptr);
+    ToJson(jsonObj, original);
+    VideoDecoder restored;
+    FromJson(jsonObj, restored);
+    EXPECT_EQ(original.name, restored.name);
+    EXPECT_EQ(original.ins.size(), restored.ins.size());
+    EXPECT_EQ(original.outs.size(), restored.outs.size());
+    cJSON_Delete(jsonObj);
+}
+
+/**
+ * @tc.name: histreamer_ability_querier_test_036
+ * @tc.desc: Verify ToJson with nullptr for all types
+ * @tc.type: FUNC
+ * @tc.require: issuelI7MJPJ
+ */
+HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_036, TestSize.Level1)
+{
+    cJSON *jsonObj = nullptr;
+    AudioEncoderIn audioEncoderIn;
+    AudioEncoderOut audioEncoderOut;
+    AudioEncoder audioEncoder;
+    AudioDecoderIn audioDecoderIn;
+    AudioDecoderOut audioDecoderOut;
+    AudioDecoder audioDecoder;
+    VideoEncoderIn videoEncoderIn;
+    VideoEncoderOut videoEncoderOut;
+    VideoEncoder videoEncoder;
+    VideoDecoderIn videoDecoderIn;
+    VideoDecoderOut videoDecoderOut;
+    VideoDecoder videoDecoder;
+    EXPECT_NO_FATAL_FAILURE(ToJson(jsonObj, audioEncoderIn));
+    EXPECT_NO_FATAL_FAILURE(ToJson(jsonObj, audioEncoderOut));
+    EXPECT_NO_FATAL_FAILURE(ToJson(jsonObj, audioEncoder));
+    EXPECT_NO_FATAL_FAILURE(ToJson(jsonObj, audioDecoderIn));
+    EXPECT_NO_FATAL_FAILURE(ToJson(jsonObj, audioDecoderOut));
+    EXPECT_NO_FATAL_FAILURE(ToJson(jsonObj, audioDecoder));
+    EXPECT_NO_FATAL_FAILURE(ToJson(jsonObj, videoEncoderIn));
+    EXPECT_NO_FATAL_FAILURE(ToJson(jsonObj, videoEncoderOut));
+    EXPECT_NO_FATAL_FAILURE(ToJson(jsonObj, videoEncoder));
+    EXPECT_NO_FATAL_FAILURE(ToJson(jsonObj, videoDecoderIn));
+    EXPECT_NO_FATAL_FAILURE(ToJson(jsonObj, videoDecoderOut));
+    EXPECT_NO_FATAL_FAILURE(ToJson(jsonObj, videoDecoder));
+}
+
+/**
+ * @tc.name: histreamer_ability_querier_test_037
+ * @tc.desc: Verify FromJson with nullptr for types with nullptr guard
+ * @tc.type: FUNC
+ * @tc.require: issuelI7MJPJ
+ */
+HWTEST_F(HistreamerAbilityQuerierTest, histreamer_ability_querier_test_037, TestSize.Level1)
+{
+    cJSON *jsonObj = nullptr;
+    VideoEncoderIn videoEncoderIn;
+    VideoEncoderOut videoEncoderOut;
+    VideoEncoder videoEncoder;
+    VideoDecoderIn videoDecoderIn;
+    VideoDecoderOut videoDecoderOut;
+    VideoDecoder videoDecoder;
+    EXPECT_NO_FATAL_FAILURE(FromJson(jsonObj, videoEncoderIn));
+    EXPECT_NO_FATAL_FAILURE(FromJson(jsonObj, videoEncoderOut));
+    EXPECT_NO_FATAL_FAILURE(FromJson(jsonObj, videoEncoder));
+    EXPECT_NO_FATAL_FAILURE(FromJson(jsonObj, videoDecoderIn));
+    EXPECT_NO_FATAL_FAILURE(FromJson(jsonObj, videoDecoderOut));
+    EXPECT_NO_FATAL_FAILURE(FromJson(jsonObj, videoDecoder));
+    EXPECT_TRUE(videoEncoderIn.mime.empty());
+    EXPECT_TRUE(videoEncoderOut.mime.empty());
+    EXPECT_TRUE(videoEncoder.name.empty());
+    EXPECT_TRUE(videoDecoderIn.mime.empty());
+    EXPECT_TRUE(videoDecoderOut.mime.empty());
+    EXPECT_TRUE(videoDecoder.name.empty());
+}
 } // namespace DistributedHardware
 } // namespace OHOS
