@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <string>
+#include <thread>
 #include <vector>
 #include <memory>
 
@@ -68,9 +69,13 @@ private:
     bool GetOsAccountInfo();
     std::string SplitString(const std::string &capInfoPrefix);
     bool IsSaveRemoteDHCaps(const FullCapsRsp &capsRsp, bool isSyncMeta, const std::string &realNetworkId);
+    void WaitForRunnerStarted();
+    void ReleaseRunner();
 private:
     std::shared_ptr<DHTransport> dhTransportPtr_;
     std::shared_ptr<DHCommTool::DHCommToolEventHandler> eventHandler_;
+    std::shared_ptr<AppExecFwk::EventRunner> eventRunner_;
+    std::thread runnerThread_;
     std::string accountId_;
     int32_t userId_ = -1;
     uint64_t tokenId_ = 0;

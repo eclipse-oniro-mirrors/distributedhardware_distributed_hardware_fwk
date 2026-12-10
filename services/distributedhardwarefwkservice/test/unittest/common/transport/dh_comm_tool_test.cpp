@@ -14,7 +14,10 @@
  */
 
 #include <gtest/gtest.h>
+#include <atomic>
+#include <chrono>
 #include <string>
+#include <thread>
 
 #include "device_manager.h"
 #include "device_manager_impl.h"
@@ -57,6 +60,22 @@ bool DeviceManagerImpl::CheckSrcAccessControl(const DmAccessCaller &caller, cons
     return g_mockDMValue;
 }
 
+constexpr int32_t WAIT_TASK_TIMEOUT_MS = 3000;
+constexpr int32_t WAIT_TASK_INTERVAL_MS = 10;
+
+static bool WaitUntilTaskDone(std::atomic<bool> &taskExecuted)
+{
+    int32_t waited = 0;
+    while (waited < WAIT_TASK_TIMEOUT_MS) {
+        if (taskExecuted.load()) {
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(WAIT_TASK_INTERVAL_MS));
+        waited += WAIT_TASK_INTERVAL_MS;
+    }
+    return taskExecuted.load();
+}
+
 class DhCommToolTest : public testing::Test {
 public:
     static void SetUpTestCase();
@@ -91,6 +110,10 @@ void DhCommToolTest::SetUp()
 
 void DhCommToolTest::TearDown()
 {
+    // release the runner of each test case, otherwise the runner thread leaks
+    if (dhCommToolTest_ != nullptr) {
+        dhCommToolTest_->UnInit();
+    }
 }
 
 HWTEST_F(DhCommToolTest, TriggerReqFullDHCaps_001, TestSize.Level1)
@@ -366,6 +389,108 @@ HWTEST_F(DhCommToolTest, SplitString_001, TestSize.Level1)
     capInfoPrefix = "123###camera_1";
     ret = dhCommToolTest_->SplitString(capInfoPrefix);
     EXPECT_EQ("123", ret);
+}
+
+HWTEST_F(DhCommToolTest, Init_001, TestSize.Level1)
+{
+    ASSERT_TRUE(dhCommToolTest_ != nullptr);
+    // Init is called in SetUp, the runner is created and driven by a dedicated thread
+    EXPECT_NE(nullptr, dhCommToolTest_->eventRunner_);
+    EXPECT_NE(nullptr, dhCommToolTest_->eventHandler_);
+    EXPECT_NE(nullptr, dhCommToolTest_->dhTransportPtr_);
+    EXPECT_TRUE(dhCommToolTest_->runnerThread_.joinable());
+}
+
+HWTEST_F(DhCommToolTest, Init_002, TestSize.Level1)
+{
+    ASSERT_TRUE(dhCommToolTest_ != nullptr);
+    std::shared_ptr<DHCommTool::DHCommToolEventHandler> handler = dhCommToolTest_->eventHandler_;
+    ASSERT_NE(nullptr, handler);
+    // tasks posted to the handler are executed on the dedicated runner thread
+    std::atomic<bool> taskExecuted(false);
+    std::thread::id runnerThreadId;
+    handler->PostTask([&taskExecuted, &runnerThreadId]() {
+        runnerThreadId = std::this_thread::get_id();
+        taskExecuted.store(true);
+    });
+    EXPECT_TRUE(WaitUntilTaskDone(taskExecuted));
+    EXPECT_NE(std::this_thread::get_id(), runnerThreadId);
+}
+
+HWTEST_F(DhCommToolTest, Init_003, TestSize.Level1)
+{
+    ASSERT_TRUE(dhCommToolTest_ != nullptr);
+    // Init is called again without UnInit, the previous runner is released first
+    ASSERT_NO_FATAL_FAILURE(dhCommToolTest_->Init());
+    EXPECT_NE(nullptr, dhCommToolTest_->eventRunner_);
+    EXPECT_NE(nullptr, dhCommToolTest_->eventHandler_);
+    EXPECT_TRUE(dhCommToolTest_->runnerThread_.joinable());
+    std::atomic<bool> taskExecuted(false);
+    dhCommToolTest_->eventHandler_->PostTask([&taskExecuted]() {
+        taskExecuted.store(true);
+    });
+    EXPECT_TRUE(WaitUntilTaskDone(taskExecuted));
+}
+
+HWTEST_F(DhCommToolTest, UnInit_001, TestSize.Level1)
+{
+    ASSERT_TRUE(dhCommToolTest_ != nullptr);
+    ASSERT_NO_FATAL_FAILURE(dhCommToolTest_->UnInit());
+    // the runner is stopped and destructed, the thread is joined
+    EXPECT_EQ(nullptr, dhCommToolTest_->eventHandler_);
+    EXPECT_EQ(nullptr, dhCommToolTest_->eventRunner_);
+    EXPECT_FALSE(dhCommToolTest_->runnerThread_.joinable());
+}
+
+HWTEST_F(DhCommToolTest, UnInit_002, TestSize.Level1)
+{
+    // UnInit without Init, the runner cleanup still executes, no crash
+    std::shared_ptr<DHCommTool> commTool = std::make_shared<DHCommTool>();
+    ASSERT_NO_FATAL_FAILURE(commTool->UnInit());
+    EXPECT_EQ(nullptr, commTool->eventHandler_);
+    EXPECT_EQ(nullptr, commTool->eventRunner_);
+    EXPECT_FALSE(commTool->runnerThread_.joinable());
+}
+
+HWTEST_F(DhCommToolTest, UnInit_003, TestSize.Level1)
+{
+    ASSERT_TRUE(dhCommToolTest_ != nullptr);
+    ASSERT_NO_FATAL_FAILURE(dhCommToolTest_->UnInit());
+    // UnInit is idempotent
+    ASSERT_NO_FATAL_FAILURE(dhCommToolTest_->UnInit());
+    EXPECT_FALSE(dhCommToolTest_->runnerThread_.joinable());
+}
+
+HWTEST_F(DhCommToolTest, RunnerLifecycle_001, TestSize.Level1)
+{
+    ASSERT_TRUE(dhCommToolTest_ != nullptr);
+    dhCommToolTest_->UnInit();
+    EXPECT_FALSE(dhCommToolTest_->runnerThread_.joinable());
+    // re-Init works and the new runner processes tasks
+    dhCommToolTest_->Init();
+    EXPECT_TRUE(dhCommToolTest_->runnerThread_.joinable());
+    std::atomic<bool> taskExecuted(false);
+    dhCommToolTest_->eventHandler_->PostTask([&taskExecuted]() {
+        taskExecuted.store(true);
+    });
+    EXPECT_TRUE(WaitUntilTaskDone(taskExecuted));
+    dhCommToolTest_->UnInit();
+    EXPECT_FALSE(dhCommToolTest_->runnerThread_.joinable());
+}
+
+HWTEST_F(DhCommToolTest, RunnerLifecycle_002, TestSize.Level1)
+{
+    ASSERT_TRUE(dhCommToolTest_ != nullptr);
+    /*
+     * UnInit immediately after Init, the stop request may arrive before the
+     * runner thread enters Run(), ReleaseRunner must handle this race,
+     * otherwise join() blocks forever and the test hangs.
+     */
+    dhCommToolTest_->Init();
+    ASSERT_NO_FATAL_FAILURE(dhCommToolTest_->UnInit());
+    EXPECT_EQ(nullptr, dhCommToolTest_->eventRunner_);
+    EXPECT_EQ(nullptr, dhCommToolTest_->eventHandler_);
+    EXPECT_FALSE(dhCommToolTest_->runnerThread_.joinable());
 }
 }
 }
