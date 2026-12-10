@@ -15,6 +15,9 @@
 
 #include "dh_comm_tool.h"
 
+#include <atomic>
+#include <chrono>
+
 #include "cJSON.h"
 #include "device_manager.h"
 #include "ipc_skeleton.h"
@@ -43,17 +46,79 @@ namespace DistributedHardware {
 constexpr int32_t DH_COMM_REQ_FULL_CAPS = 1;
 // send back full dh attributes to the requester
 constexpr int32_t DH_COMM_RSP_FULL_CAPS = 2;
+// max waiting time for the event runner thread to enter Run()
+constexpr int32_t RUNNER_START_TIMEOUT_MS = 3000;
+// check interval of the event runner running state
+constexpr int32_t RUNNER_START_CHECK_INTERVAL_MS = 1;
 
 DHCommTool::DHCommTool() : dhTransportPtr_(nullptr)
 {
     DHLOGI("Ctor DHCommTool");
 }
 
+void DHCommTool::WaitForRunnerStarted()
+{
+    if (eventHandler_ == nullptr) {
+        return;
+    }
+    /*
+     * EventRunner::Stop only takes effect after the runner thread has
+     * entered Run(). If Stop is called before that, it does nothing and
+     * the runner thread runs forever, then the join below blocks forever.
+     * Post a task and wait for its execution: the task executes inside
+     * the event loop, so the runner has already entered Run() when the
+     * task is done, and the Stop below is guaranteed to take effect.
+     */
+    auto taskExecuted = std::make_shared<std::atomic<bool>>(false);
+    if (!eventHandler_->PostTask([taskExecuted]() { taskExecuted->store(true); })) {
+        return;
+    }
+    int32_t waited = 0;
+    while (!taskExecuted->load() && waited < RUNNER_START_TIMEOUT_MS) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(RUNNER_START_CHECK_INTERVAL_MS));
+        waited += RUNNER_START_CHECK_INTERVAL_MS;
+    }
+    if (!taskExecuted->load()) {
+        DHLOGW("Event runner is not running after %{public}d ms", RUNNER_START_TIMEOUT_MS);
+    }
+}
+
+void DHCommTool::ReleaseRunner()
+{
+    if (eventRunner_ == nullptr || !runnerThread_.joinable()) {
+        return;
+    }
+    // make sure the runner thread has entered Run() before stopping it
+    WaitForRunnerStarted();
+    eventRunner_->Stop();
+    runnerThread_.join();
+    // release the handler and the runner, the runner is destructed after that
+    eventHandler_ = nullptr;
+    eventRunner_ = nullptr;
+}
+
 void DHCommTool::Init()
 {
     DHLOGI("Init DHCommTool");
+    /*
+     * If Init is called again without UnInit, release the previous runner first,
+     * otherwise assigning to a joinable std::thread terminates the process.
+     */
+    ReleaseRunner();
     dhTransportPtr_ = std::make_shared<DHTransport>(shared_from_this());
-    std::shared_ptr<AppExecFwk::EventRunner> runner = AppExecFwk::EventRunner::Create(true);
+    /*
+     * Create the runner without starting it, it will be started by a dedicated
+     * thread below. EventRunner::Create returns nullptr when there is not
+     * enough memory, the initialization has to be stopped in that case.
+     */
+    std::shared_ptr<AppExecFwk::EventRunner> runner = AppExecFwk::EventRunner::Create(false);
+    if (runner == nullptr) {
+        DHLOGE("Create event runner failed, no enough memory");
+        dhTransportPtr_ = nullptr;
+        return;
+    }
+    eventRunner_ = runner;
+    runnerThread_ = std::thread([runner]() { runner->Run(); });
     eventHandler_ = std::make_shared<DHCommTool::DHCommToolEventHandler>(runner, shared_from_this());
     dhTransportPtr_->Init();
 }
@@ -61,11 +126,10 @@ void DHCommTool::Init()
 void DHCommTool::UnInit()
 {
     DHLOGI("UnInit DHCommTool");
-    if (dhTransportPtr_ == nullptr) {
-        DHLOGI("dhTransportPtr_ is null");
-        return;
+    if (dhTransportPtr_ != nullptr) {
+        dhTransportPtr_->UnInit();
     }
-    dhTransportPtr_->UnInit();
+    ReleaseRunner();
 }
 
 std::shared_ptr<DHCommTool> DHCommTool::GetInstance()
