@@ -202,7 +202,8 @@ public:
     std::string GetCurrentNetworkId();
     bool WaitForAuthorizationResult(const std::string &networkId, int32_t timeoutSeconds = 3);
     void ClearAccessConfigByPkgName(const std::string &pkgName);
-
+    void SetSkipEncoderAuth(bool skip);
+    bool IsSkipEncoderAuth();
 private:
     std::mutex mtxLock_;
     std::condition_variable authCondVar_;
@@ -211,6 +212,7 @@ private:
     std::string pkgName_ = "";
     inline static std::string currentNetworkId_ = "";
     inline static std::map<std::string, bool> authorizationResults_;
+    inline static bool skipEncoderAuth_ = false;
 };
 } // namespace DistributedHardware
 } // namespace OHOS

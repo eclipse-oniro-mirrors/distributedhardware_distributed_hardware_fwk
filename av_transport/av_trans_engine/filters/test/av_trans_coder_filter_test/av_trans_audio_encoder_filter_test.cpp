@@ -17,6 +17,7 @@
 #include "av_trans_audio_decoder_filter.h"
 #include "av_trans_log.h"
 #include "av_sync_utils.h"
+#include "softbus_channel_adapter.h"
 #include "native_avmagic.h"
 #include "av_trans_constants.h"
 #include <chrono>
@@ -652,6 +653,99 @@ HWTEST_F(AvTransportAudioEncoderFilterTest, OnEncInputBufferAvailable_002, testi
     OH_AVBuffer *normalBuffer = new OH_AVBuffer(audioData);
     filter->OnEncInputBufferAvailable(10, normalBuffer);
     delete normalBuffer;
+}
+
+HWTEST_F(AvTransportAudioEncoderFilterTest, StartAudioCodec_003, testing::ext::TestSize.Level1)
+{
+    DAudioAccessConfigManager::GetInstance().ClearAccessConfig();
+    DAudioAccessConfigManager::GetInstance().SetSkipEncoderAuth(true);
+    std::shared_ptr<Pipeline::AudioEncoderFilter> avAudioEncoderTest_ =
+        std::make_shared<Pipeline::AudioEncoderFilter>("builtin.recorder.audioencoderfilter",
+            Pipeline::FilterType::FILTERTYPE_AENC);
+    ASSERT_TRUE(avAudioEncoderTest_ != nullptr);
+    avAudioEncoderTest_->initEncParams_.codecType = Pipeline::AudioCodecType::AUDIO_CODEC_AAC;
+    avAudioEncoderTest_->CreateAudioCodec();
+    std::string networkId = "0";
+    DAudioAccessConfigManager::GetInstance().currentNetworkId_ = networkId;
+    auto t0 = std::chrono::steady_clock::now();
+    Status ret = avAudioEncoderTest_->StartAudioCodec();
+    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - t0).count();
+    EXPECT_EQ(Status::ERROR_INVALID_OPERATION, ret);
+    EXPECT_LT(elapsed, 1000);
+    DAudioAccessConfigManager::GetInstance().currentNetworkId_ = "";
+    DAudioAccessConfigManager::GetInstance().SetSkipEncoderAuth(false);
+}
+
+HWTEST_F(AvTransportAudioEncoderFilterTest, CancelPendingAuthorization_001, testing::ext::TestSize.Level1)
+{
+    auto &adapter = SoftbusChannelAdapter::GetInstance();
+    adapter.pendingAuthRequests_.clear();
+    adapter.authTimerCancelFlags_.clear();
+    std::string reqId1 = "req_001";
+    std::string reqId2 = "req_002";
+    std::string networkId1 = "networkId_001";
+    std::string networkId2 = "networkId_002";
+    adapter.pendingAuthRequests_[reqId1] = networkId1;
+    adapter.pendingAuthRequests_[reqId2] = networkId2;
+    adapter.authTimerCancelFlags_[reqId1] = false;
+    adapter.authTimerCancelFlags_[reqId2] = false;
+    adapter.CancelPendingAuthorization(networkId1);
+    EXPECT_EQ(adapter.pendingAuthRequests_.find(reqId1), adapter.pendingAuthRequests_.end());
+    EXPECT_NE(adapter.pendingAuthRequests_.find(reqId2), adapter.pendingAuthRequests_.end());
+    EXPECT_EQ(adapter.pendingAuthRequests_[reqId2], networkId2);
+    EXPECT_TRUE(adapter.authTimerCancelFlags_[reqId1]);
+    EXPECT_FALSE(adapter.authTimerCancelFlags_[reqId2]);
+    adapter.pendingAuthRequests_.clear();
+    adapter.authTimerCancelFlags_.clear();
+}
+
+HWTEST_F(AvTransportAudioEncoderFilterTest, CancelPendingAuthorization_002, testing::ext::TestSize.Level1)
+{
+    auto &adapter = SoftbusChannelAdapter::GetInstance();
+    adapter.pendingAuthRequests_.clear();
+    adapter.authTimerCancelFlags_.clear();
+    std::string reqId = "req_003";
+    std::string networkId = "networkId_003";
+    adapter.pendingAuthRequests_[reqId] = networkId;
+    adapter.authTimerCancelFlags_[reqId] = false;
+    adapter.CancelPendingAuthorization("networkId_not_exist");
+    EXPECT_NE(adapter.pendingAuthRequests_.find(reqId), adapter.pendingAuthRequests_.end());
+    EXPECT_EQ(adapter.pendingAuthRequests_[reqId], networkId);
+    EXPECT_FALSE(adapter.authTimerCancelFlags_[reqId]);
+    adapter.pendingAuthRequests_.clear();
+    adapter.authTimerCancelFlags_.clear();
+}
+
+HWTEST_F(AvTransportAudioEncoderFilterTest, HandleAuthorizationTimeout_001, testing::ext::TestSize.Level1)
+{
+    DAudioAccessConfigManager::GetInstance().ClearAccessConfig();
+    DAudioAccessConfigManager::GetInstance().SetSkipEncoderAuth(true);
+    auto &adapter = SoftbusChannelAdapter::GetInstance();
+    adapter.pendingAuthRequests_.clear();
+    std::string reqId = "req_timeout_001";
+    std::string networkId = "networkId_timeout_001";
+    adapter.pendingAuthRequests_[reqId] = networkId;
+    adapter.HandleAuthorizationTimeout(reqId);
+    EXPECT_NE(adapter.pendingAuthRequests_.find(reqId), adapter.pendingAuthRequests_.end());
+    EXPECT_FALSE(DAudioAccessConfigManager::GetInstance().HasAuthorizationDecision(networkId));
+    adapter.pendingAuthRequests_.clear();
+    DAudioAccessConfigManager::GetInstance().SetSkipEncoderAuth(false);
+}
+
+HWTEST_F(AvTransportAudioEncoderFilterTest, HandleAuthorizationTimeout_002, testing::ext::TestSize.Level1)
+{
+    DAudioAccessConfigManager::GetInstance().ClearAccessConfig();
+    DAudioAccessConfigManager::GetInstance().SetSkipEncoderAuth(false);
+    auto &adapter = SoftbusChannelAdapter::GetInstance();
+    adapter.pendingAuthRequests_.clear();
+    std::string reqId = "req_timeout_002";
+    std::string networkId = "networkId_timeout_002";
+    adapter.pendingAuthRequests_[reqId] = networkId;
+    adapter.HandleAuthorizationTimeout(reqId);
+    EXPECT_EQ(adapter.pendingAuthRequests_.find(reqId), adapter.pendingAuthRequests_.end());
+    EXPECT_FALSE(DAudioAccessConfigManager::GetInstance().IsAuthorizationGranted(networkId));
+    adapter.pendingAuthRequests_.clear();
 }
 } // namespace DistributedHardware
 } // namespace OHOS

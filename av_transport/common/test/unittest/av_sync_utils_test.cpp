@@ -243,5 +243,18 @@ HWTEST_F(AvSyncUtilsTest, ClearAccessConfigByPkgName_001, TestSize.Level1)
     bool ret = DAudioAccessConfigManager::GetInstance().HasAuthorizationDecision(networkId);
     EXPECT_EQ(ret, false);
 }
+
+HWTEST_F(AvSyncUtilsTest, SetSkipEncoderAuth_001, TestSize.Level1)
+{
+    DAudioAccessConfigManager::GetInstance().ClearAccessConfig();
+    bool ret = DAudioAccessConfigManager::GetInstance().IsSkipEncoderAuth();
+    EXPECT_EQ(ret, false);
+    DAudioAccessConfigManager::GetInstance().SetSkipEncoderAuth(true);
+    ret = DAudioAccessConfigManager::GetInstance().IsSkipEncoderAuth();
+    EXPECT_EQ(ret, true);
+    DAudioAccessConfigManager::GetInstance().SetSkipEncoderAuth(false);
+    ret = DAudioAccessConfigManager::GetInstance().IsSkipEncoderAuth();
+    EXPECT_EQ(ret, false);
+}
 }
 }

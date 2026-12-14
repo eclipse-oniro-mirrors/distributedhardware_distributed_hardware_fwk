@@ -743,8 +743,29 @@ void SoftbusChannelAdapter::CancelAuthorizationTimer(const std::string &requestI
     }
 }
 
+void SoftbusChannelAdapter::CancelPendingAuthorization(const std::string &networkId)
+{
+    AVTRANS_LOGI("Cancel pending authorization for device: %{public}s", GetAnonyString(networkId).c_str());
+    std::lock_guard<std::mutex> lock(authRequestMutex_);
+    for (auto it = pendingAuthRequests_.begin(); it != pendingAuthRequests_.end();) {
+        if (it->second == networkId) {
+            auto flagIt = authTimerCancelFlags_.find(it->first);
+            if (flagIt != authTimerCancelFlags_.end()) {
+                flagIt->second = true;
+            }
+            it = pendingAuthRequests_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
 void SoftbusChannelAdapter::HandleAuthorizationTimeout(const std::string &requestId)
 {
+    if (DAudioAccessConfigManager::GetInstance().IsSkipEncoderAuth()) {
+        AVTRANS_LOGI("Mic fake open, keep waiting for user authorization decision");
+        return;
+    }
     AVTRANS_LOGE("Authorization timeout, requestId: %{public}s", GetAnonyString(requestId).c_str());
 
     std::string networkId;
