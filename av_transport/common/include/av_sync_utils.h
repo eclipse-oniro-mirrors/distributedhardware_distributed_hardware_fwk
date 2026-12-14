@@ -203,9 +203,9 @@ public:
     bool WaitForAuthorizationResult(const std::string &networkId, int32_t timeoutSeconds = 3);
     void ClearAccessConfigByPkgName(const std::string &pkgName);
     void SetSkipEncoderAuth(bool skip);
-    bool IsSkipEncoderAuth();
+    bool IsSkipEncoderAuth() const;
 private:
-    std::mutex mtxLock_;
+    mutable std::mutex mtxLock_;
     std::condition_variable authCondVar_;
     sptr<IAccessListener> listener_ = nullptr;
     inline static int32_t timeOut_ = 0;

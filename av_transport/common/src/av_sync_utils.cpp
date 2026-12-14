@@ -481,7 +481,7 @@ void DAudioAccessConfigManager::SetSkipEncoderAuth(bool skip)
     skipEncoderAuth_ = skip;
 }
  
-bool DAudioAccessConfigManager::IsSkipEncoderAuth()
+bool DAudioAccessConfigManager::IsSkipEncoderAuth() const
 {
     std::lock_guard<std::mutex> lock(mtxLock_);
     return skipEncoderAuth_;
