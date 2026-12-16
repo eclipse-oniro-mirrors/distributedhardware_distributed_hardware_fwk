@@ -441,7 +441,11 @@ int32_t DistributedHardwareService::GetDeviceDhInfo(const std::string &realNetwo
             descriptors.push_back(descriptor);
         }
         DHLOGI("Get MetacapInfo Success, networkId: %{public}s.", GetAnonyString(realNetworkId).c_str());
+#ifdef DHARDWARE_CAP_ACTIVE_QUERY_SWITCH
+        // RK3568: defer OnSuccess to DHTransport callback, do not callback here
+#else
         callback->OnSuccess(realNetworkId, descriptors, enableStep);
+#endif
         return DH_FWK_SUCCESS;
     }
 
@@ -455,7 +459,11 @@ int32_t DistributedHardwareService::GetDeviceDhInfo(const std::string &realNetwo
             descriptors.push_back(descriptor);
         }
         DHLOGI("Get CapabilitieInfo Success, deviceId: %{public}s.", GetAnonyString(deviceId).c_str());
+#ifdef DHARDWARE_CAP_ACTIVE_QUERY_SWITCH
+        // RK3568: defer OnSuccess to DHTransport callback, do not callback here
+#else
         callback->OnSuccess(realNetworkId, descriptors, enableStep);
+#endif
         return DH_FWK_SUCCESS;
     }
     return ERR_DH_FWK_HARDWARE_MANAGER_GET_DHINFO_FAIL;
@@ -484,6 +492,11 @@ void DistributedHardwareService::StartGetDeviceDhInfo(const std::string &network
     if (ret != DH_FWK_SUCCESS) {
         DHLOGI("Need active sync deviceInfo by softbus.");
         ComponentManager::GetInstance().SyncRemoteDeviceInfoBySoftbus(realNetworkId, enableStep, callback);
+    } else {
+#ifdef DHARDWARE_CAP_ACTIVE_QUERY_SWITCH
+        DHLOGI("force sync via DHTransport even though DB cache hit.");
+        ComponentManager::GetInstance().SyncRemoteDeviceInfoBySoftbus(realNetworkId, enableStep, callback);
+#endif
     }
     DHLOGI("StartGetDeviceDhInfo end");
 }

@@ -18,7 +18,8 @@
       "SystemCapability.DistributedHardware.DistributedHardwareFWK"
     ],
     "features": [
-      "distributed_hardware_fwk_low_latency"
+      "distributed_hardware_fwk_low_latency",
+      "distributed_hardware_fwk_cap_active_query_switch"
     ],
     "adapted_system_type": [
       "standard",
