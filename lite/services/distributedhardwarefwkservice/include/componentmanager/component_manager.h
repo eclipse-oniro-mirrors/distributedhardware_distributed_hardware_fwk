@@ -57,9 +57,9 @@ using shared_mutex = mutex;
 #include "impl_utils.h"
 #include "ipublisher_listener.h"
 #include "meta_capability_info.h"
+#include "version_info.h"
 #include "task_board.h"
 #include "task_factory.h"
-#include "version_info.h"
 
 namespace OHOS {
 namespace DistributedHardware {
@@ -91,7 +91,6 @@ public:
      * @param handler statically linked hardware handler instance.
      * @return 0 (DH_FWK_SUCCESS) on success.
      */
-    int32_t RegisterStaticSink(DHType dhType, const std::shared_ptr<IHardwareHandler> &handler);
     /**
      * @brief Register a process-static sink hardware handler together with its
      *        per-DHType sink instance producer result (SR-5 contracts §1/§2).
@@ -115,9 +114,6 @@ public:
         const DHType dhType);
     void UpdateBusinessState(const std::string &uuid, const std::string &dhId, BusinessState state);
     BusinessState QueryBusinessState(const std::string &uuid, const std::string &dhId);
-    void DumpLoadedCompsource(std::set<DHType> &compSourceType);
-    void DumpLoadedCompsink(std::set<DHType> &compSinkType);
-    std::map<DHType, IDistributedHardwareSink*> GetDHSinkInstance();
     IDistributedHardwareSource* GetDHSourceInstance(DHType dhType);
     /**
      * @brief find the task param and return it.
@@ -285,13 +281,8 @@ private:
     bool WaitForResult(const Action &action, ActionResult result);
     int32_t GetEnableParam(const std::string &networkId, const std::string &uuid, const std::string &dhId,
         DHType dhType, EnableParam &param);
-    int32_t GetVersionFromVerMgr(const std::string &uuid, const DHType dhType, std::string &version, bool isSink);
-    int32_t GetVersionFromVerInfoMgr(const std::string &uuid, const DHType dhType, std::string &version, bool isSink);
-    int32_t GetVersion(const std::string &uuid, DHType dhType, std::string &version, bool isSink);
-    void UpdateVersionCache(const std::string &uuid, const VersionInfo &versionInfo);
 
     void DoRecover(DHType dhType);
-    bool IsIdenticalAccount(const std::string &networkId);
     int32_t RetryGetEnableParam(const std::string &networkId, const std::string &uuid,
         const std::string &dhId, const DHType dhType, EnableParam &param);
     int32_t GetEnableCapParam(const std::string &networkId, const std::string &uuid, DHType dhType, EnableParam &param,

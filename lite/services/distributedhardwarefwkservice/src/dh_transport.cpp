@@ -115,14 +115,6 @@ void DHTransport::OnBytesReceived(int32_t socketId, const void *data, uint32_t d
 }
 
 
-bool DHTransport::GetForegroundUserInfo(int32_t targetUserId, int32_t &userId, std::string &accountId)
-{
-    (void)targetUserId;
-    (void)userId;
-    (void)accountId;
-    return false;
-}
-
 void DHTransport::ProcessFullCapsRsp(std::shared_ptr<DHCommTool> &dhCommToolSPtr,
     std::shared_ptr<CommMsg> &commMsg, const std::string &remoteNeworkId)
 {
@@ -397,15 +389,6 @@ std::string DHTransport::GetRemoteNetworkIdBySocketId(int32_t socketId)
         }
     }
     return networkId;
-}
-
-void DHTransport::ClearDeviceSocketOpened(const std::string &remoteDevId)
-{
-    if (!IsIdLengthValid(remoteDevId)) {
-        return;
-    }
-    std::lock_guard<std::mutex> lock(rmtSocketIdMtx_);
-    remoteDevSocketIds_.erase(remoteDevId);
 }
 
 int32_t DHTransport::Send(const std::string &remoteNetworkId, const std::string &payload)

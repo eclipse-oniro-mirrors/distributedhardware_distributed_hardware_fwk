@@ -40,7 +40,6 @@ public:
     explicit PublisherItem(DHTopic topic);
     virtual ~PublisherItem();
     void AddListener(const sptr<IPublisherListener> listener);
-    void RemoveListener(const sptr<IPublisherListener> listener);
     void PublishMessage(const std::string &message);
 private:
     DHTopic topic_;

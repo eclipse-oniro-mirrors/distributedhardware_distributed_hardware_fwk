@@ -29,7 +29,6 @@ FWK_DECLARE_SINGLE_INSTANCE_BASE(Publisher);
 public:
     virtual ~Publisher();
     void RegisterListener(const DHTopic topic, const sptr<IPublisherListener> listener);
-    void UnregisterListener(const DHTopic topic, const sptr<IPublisherListener> listener);
     void PublishMessage(const DHTopic topic, const std::string &message);
     bool IsTopicExist(const DHTopic topic);
 private:

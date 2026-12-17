@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include "version_info.h"
 #include "componentloader/component_loader.h"
 
 #include <cinttypes>
@@ -25,9 +26,7 @@
 #include "constants.h"
 #include "dh_context.h"
 #include "dh_utils_tool.h"
-#include "hidump_helper.h"
 #include "distributed_hardware_log.h"
-#include "version_info.h"
 
 namespace OHOS {
 namespace DistributedHardware {
@@ -70,13 +69,6 @@ std::map<std::string, DHType> g_mapDhTypeName = {
     { "MODEM", DHType::MODEM },
 };
 
-std::map<DHType, std::string> g_mapPartsParamName = {
-    { DHType::CAMERA, "sys.dhfwk.component.dcamera.enable" },
-    { DHType::AUDIO, "sys.dhfwk.component.daudio.enable" },
-    { DHType::SCREEN, "sys.dhfwk.component.dscreen.enable" },
-    { DHType::INPUT, "sys.dhfwk.component.dinput.enable" },
-};
-
 // SR-5 (contracts §2): the AUDIO lite handler exports the type-specific factory
 // name; all other DH types keep the frozen common name.
 constexpr const char *AUDIO_HANDLER_ENTRY_SYMBOL = "GetAudioHardwareHandler";
@@ -109,22 +101,6 @@ void ComponentLoader::GetCompVersionFromComConfig(const CompConfig &comCfg, Comp
     compVersion.haveFeature = comCfg.haveFeature;
     compVersion.sourceFeatureFilters = comCfg.sourceFeatureFilters;
     compVersion.sinkSupportedFeatures = comCfg.sinkSupportedFeatures;
-}
-
-bool ComponentLoader::CheckComponentEnable(const CompConfig &config)
-{
-    auto item = g_mapPartsParamName.find(config.type);
-    if (item == g_mapPartsParamName.end()) {
-        DHLOGI("Crrent component is enabled by default.");
-        return true;
-    }
-    bool isEnable = false;
-    if (!GetSysPara((item->second).c_str(), isEnable)) {
-        DHLOGE("sys para: %{public}s get failed.", (item->second).c_str());
-        return false;
-    }
-    DHLOGI("Component type: %{public}u, enable flag: %{public}d.", config.type, isEnable);
-    return isEnable;
 }
 
 int32_t ComponentLoader::GetCompPathAndVersion(const std::string &jsonStr, std::map<DHType, CompConfig> &dhtypeMap)
@@ -478,11 +454,13 @@ int32_t ComponentLoader::ReleaseHandler(void *&handler)
         return ERR_DH_FWK_LOADER_HANDLER_IS_NULL;
     }
 
-    if (dlclose(handler) != 0) {
-        DHLOGE("dlclose failed.");
-        return ERR_DH_FWK_LOADER_DLCLOSE_FAIL;
-    }
+    /* lite daemon stays alive after all devices go offline (CheckExitSAOrNot
+     * only flags idle) and re-inits on next device online, so component .so
+     * must stay loaded for the whole process lifetime. dlclose crashed inside
+     * libc link_map (SIGSEGV at offset 6 from NULL, dhfwk_daemon OffLineTask)
+     * under this image's dlopen-failure storm. Drop the reference only. */
     handler = nullptr;
+    DHLOGI("component so kept loaded, drop handler only");
     return DH_FWK_SUCCESS;
 }
 

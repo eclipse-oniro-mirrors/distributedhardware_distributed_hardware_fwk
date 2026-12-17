@@ -48,7 +48,6 @@ public:
     int32_t LoadDistributedHDF();
     int32_t UnLoadDistributedHDF();
     void ResetRefCount();
-    bool IsNeedErase();
 private:
     DHType dhType_ = DHType::UNKNOWN;
     int32_t hdfLoadRef_ = 0;
@@ -61,8 +60,6 @@ class HdfOperateManager {
 FWK_DECLARE_SINGLE_INSTANCE(HdfOperateManager);
 public:
     void ResetRefCount(DHType dhType);
-    int32_t RigidGetSourcePtr(DHType dhType, IDistributedHardwareSource *&sourcePtr);
-    int32_t RigidReleaseSourcePtr(DHType dhType);
     bool IsAnyHdfInuse();
 
 private:

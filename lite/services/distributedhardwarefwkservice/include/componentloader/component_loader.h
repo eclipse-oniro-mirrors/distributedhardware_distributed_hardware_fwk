@@ -113,7 +113,6 @@ private:
     void ParseSourceFeatureFiltersFromJson(cJSON *sourceFeatureFilters, CompConfig &config);
     void ParseSinkSupportedFeaturesFromJson(cJSON *sinkSupportedFeatures, CompConfig &config);
     void CheckAndParseFeatures(cJSON *component, CompConfig &config);
-    bool CheckComponentEnable(const CompConfig &config);
     void ParseComponentEnableConfig(const cJSON *root);
     void ParseSubtypeEnableConfig(DHType type, const std::string &subtype, cJSON *subEntry);
     void RegisterAudioComponentIfNeeded(std::map<DHType, CompConfig> &dhtypeMap);

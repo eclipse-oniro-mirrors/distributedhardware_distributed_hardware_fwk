@@ -47,6 +47,7 @@ public:
     virtual ~AccessManager();
     static std::shared_ptr<AccessManager> GetInstance();
     int32_t Init();
+    void CheckTrustedDeviceOnline();
     int32_t UnInit();
     bool IsDeviceOnline(const std::string &uuid);
     void OnRemoteDied();
@@ -55,7 +56,6 @@ public:
     void OnDeviceReady(const DmDeviceInfo &deviceInfo);
     void OnDeviceChanged(const DmDeviceInfo &deviceInfo);
     /* Send device online event which is already online */
-    void CheckTrustedDeviceOnline();
 
 private:
     int32_t RegisterDevStateCallback();

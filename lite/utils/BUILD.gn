@@ -41,8 +41,6 @@
     sources = [
       "anonymous_string.cpp",
       "device_param_mgr.cpp",
-      "dh_utils_hisysevent.cpp",
-      "dh_utils_hitrace.cpp",
       "dh_utils_tool.cpp",
       "node_key_provider.cpp",
       "sha256.cpp",

@@ -18,7 +18,7 @@
  * Verbatim new-baseline content plus ONE lite increment (same delta the old
  * fork applied to the shared header, kept out of the shared file per C7):
  * the GetLocalDHItemsMap() accessor consumed by the lite capability-report
- * chain (dh_comm_tool GetLocalFullCapsInfo -> localDHItemsMap_, BR1).
+ * chain (dh_comm_tool caps collection -> localDHItemsMap_, BR1).
  */
 
 #ifndef OHOS_DISTRIBUTED_HARDWARE_LOCAL_HARDWARE_MANAGER_H
@@ -62,7 +62,6 @@ private:
     void AddLocalMetaCapInfo(const std::vector<DHItem> &dhItems, const DHType dhType,
         std::vector<std::shared_ptr<MetaCapabilityInfo>> &metaCapInfos);
     void CheckNonExistCapabilityInfo(const std::vector<DHItem> &dhItems, const DHType dhType);
-    void GetLocalCapabilityMapByPrefix(const DHType dhType, CapabilityInfoMap &capabilityInfoMap);
 
 private:
     std::map<DHType, IHardwareHandler*> compToolFuncsMap_;

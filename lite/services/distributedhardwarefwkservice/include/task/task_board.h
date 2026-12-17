@@ -36,8 +36,6 @@ public:
     void SaveEnabledDevice(const std::string &enabledDeviceKey, const TaskParam &taskParam);
     void RemoveEnabledDevice(const std::string &enabledDeviceKey);
 
-    void DumpAllTasks(std::vector<TaskDump> &taskInfos);
-
 private:
     void RemoveTaskInner(std::string taskId);
 

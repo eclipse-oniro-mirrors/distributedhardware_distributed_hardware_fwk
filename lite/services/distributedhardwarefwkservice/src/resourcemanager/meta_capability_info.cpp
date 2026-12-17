@@ -14,6 +14,7 @@
  */
 
 #include "meta_capability_info.h"
+#include "version_info.h"
 
 #include <string>
 
@@ -24,7 +25,6 @@
 #include "dh_utils_tool.h"
 #include "distributed_hardware_errno.h"
 #include "distributed_hardware_log.h"
-#include "version_info.h"
 
 namespace OHOS {
 namespace DistributedHardware {

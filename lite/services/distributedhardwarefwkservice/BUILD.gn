@@ -32,7 +32,7 @@
     "include/componentloader",
     "include/componentmanager",
     "include/hdfoperate",
-    "include/hidumphelper",
+      "include/hidumphelper",
     "include/localhardwaremanager",
     "include/publisher",
     "include/resourcemanager",
@@ -86,10 +86,10 @@
       "src/component_loader.cpp",
       "src/component_manager.cpp",
       "src/component_monitor.cpp",
+      "src/hidumphelper/enabled_comps_dump.cpp",
       "src/dh_comm_tool.cpp",
       "src/dh_context.cpp",
       "src/dh_data_sync_trigger_listener.cpp",
-      "src/dh_timer.cpp",
       "src/dh_transport.cpp",
       "src/disable_task.cpp",
       "src/distributed_hardware_manager.cpp",
@@ -97,7 +97,6 @@
       "src/enable_task.cpp",
       "src/exit_dfwk_task.cpp",
       "src/hdf_operate.cpp",
-      "src/hidump_helper.cpp",
       "src/local_hardware_manager.cpp",
       "src/offline_task.cpp",
       "src/online_task.cpp",
@@ -108,7 +107,6 @@
       # --- shared sources (zero modification, dual-compiled; lite compat is
       # --- supplied by the shadow headers + shim include dirs above) ---
       "src/componentmanager/dh_state_listener.cpp",
-      "src/hidumphelper/enabled_comps_dump.cpp",
       "src/publisher/publisher.cpp",
       "src/publisher/publisher_item.cpp",
       "src/resourcemanager/capability_info.cpp",
@@ -121,7 +119,6 @@
       "src/task/task_board.cpp",
       "src/transport/dh_transport_obj.cpp",
       "src/utils/dh_modem_context_ext.cpp",
-      "src/versionmanager/version_manager.cpp",
     ]
 
     # language_cpp pins -std=c++11; the shared headers (device_type.h inline

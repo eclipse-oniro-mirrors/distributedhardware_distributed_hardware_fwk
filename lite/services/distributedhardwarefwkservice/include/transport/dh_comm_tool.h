@@ -33,7 +33,6 @@ public:
     void Init();
     void UnInit();
     void GetAndSendLocalFullCaps(const std::string &reqNetworkId, bool isSyncMeta);
-    std::string GetLocalFullCapsInfo(bool isSyncMeta);
     std::string GetLocalFullMetaCapsInfo(bool isSyncMeta);
     FullCapsRsp ParseAndSaveRemoteDHCaps(const std::string &remoteCaps, bool isSyncMeta,
         const std::string &realNetworkId);
@@ -41,7 +40,6 @@ public:
     const std::shared_ptr<DHTransport> GetDHTransportPtr();
 
 private:
-    std::string SplitString(const std::string &capInfoPrefix);
     bool IsSaveRemoteDHCaps(const FullCapsRsp &capsRsp, bool isSyncMeta, const std::string &realNetworkId);
 private:
     std::shared_ptr<DHTransport> dhTransportPtr_;

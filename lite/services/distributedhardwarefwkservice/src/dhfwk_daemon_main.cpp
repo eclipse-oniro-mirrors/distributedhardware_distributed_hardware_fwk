@@ -25,29 +25,22 @@
  *    input) and GetSinkHardwareHandler() (InitCompSink sink-instance
  *    producer). The weak reference stub branch below is retained only for
  *    hypothetical builds without the define (stub period, TASK-2).
- * 2. DeviceManager face: DM lite is a pure-C vtable SDK; DmDeviceInfo here is
- *    the C struct (lite DM headers), filled from softbus NodeBasicInfo.
  * 3. Boot log anchors follow the frozen six-step grep template; identifiers
  *    are anonymized (BR7 — no plaintext device identifiers in anchor logs).
  */
 
 #include <csignal>
-#include <cstring>
 #include <dlfcn.h>
 #include <memory>
 #include <unistd.h>
-
-#include <securec.h>
 
 #include "access_manager.h"
 #include "component_manager.h"
 #include "distributed_hardware_errno.h"
 #include "distributed_hardware_log.h"
 #include "distributed_hardware_manager.h"
-#include "dm_device_info.h"
 #include "idistributed_hardware_sink.h"
 #include "ihardware_handler.h"
-#include "softbus_bus_center.h"
 
 namespace OHOS {
 namespace DistributedHardware {
@@ -71,59 +64,8 @@ extern "C" __attribute__((weak)) IDistributedHardwareSink *GetSinkHardwareHandle
 using namespace OHOS::DistributedHardware;
 namespace {
     constexpr int32_t SLEEP_INTERVAL_SECONDS = 10;
-    constexpr const char *DHFWK_PKG_NAME = "distributed_hardware_fwk";
-    constexpr int32_t INIT_MAX_RETRY = 15;
     constexpr uint32_t RETRY_INTERVAL_SEC = 2;
     volatile sig_atomic_t g_running = 1;
-
-    void FillDmDeviceInfo(const NodeBasicInfo *info, DmDeviceInfo &devInfo)
-    {
-        DmDeviceInfoInit(&devInfo);
-        (void)strncpy_s(devInfo.deviceName, sizeof(devInfo.deviceName), info->deviceName,
-            sizeof(devInfo.deviceName) - 1);
-        (void)strncpy_s(devInfo.networkId, sizeof(devInfo.networkId), info->networkId,
-            sizeof(devInfo.networkId) - 1);
-        devInfo.deviceTypeId = info->deviceTypeId;
-    }
-
-    void OnDhfwkDeviceOnline(NodeBasicInfo *info)
-    {
-        if (info == nullptr) {
-            DHLOGE("OnDhfwkDeviceOnline: info is null");
-            return;
-        }
-        DHLOGI("OnDhfwkDeviceOnline: node online event received");
-        DmDeviceInfo devInfo {};
-        FillDmDeviceInfo(info, devInfo);
-        auto accessMgr = AccessManager::GetInstance();
-        accessMgr->OnDeviceOnline(devInfo);
-        DmDeviceInfoDestroy(&devInfo);
-    }
-
-    void OnDhfwkDeviceOffline(NodeBasicInfo *info)
-    {
-        if (info == nullptr) {
-            DHLOGE("OnDhfwkDeviceOffline: info is null");
-            return;
-        }
-        DHLOGI("OnDhfwkDeviceOffline: node offline event received");
-        DmDeviceInfo devInfo {};
-        FillDmDeviceInfo(info, devInfo);
-        auto accessMgr = AccessManager::GetInstance();
-        accessMgr->OnDeviceOffline(devInfo);
-        DmDeviceInfoDestroy(&devInfo);
-    }
-
-    INodeStateCb g_dhfwkNodeStateCb = {
-        .events = EVENT_NODE_STATE_ONLINE | EVENT_NODE_STATE_OFFLINE,
-        .onNodeOnline = OnDhfwkDeviceOnline,
-        .onNodeOffline = OnDhfwkDeviceOffline,
-        .onNodeBasicInfoChanged = nullptr,
-        .onLocalNetworkIdChanged = nullptr,
-        .onNodeDeviceTrustedChange = nullptr,
-        .onNodeStatusChanged = nullptr,
-        .onHichainProofException = nullptr,
-    };
 
     constexpr const char *CAMERA_HANDLER_LIB = "libdistributed_camera_handler.so";
     constexpr const char *CAMERA_SINK_LIB = "libdistributed_camera_sink_sdk.so";
@@ -293,20 +235,10 @@ int main()
     }
     DHLOGI("dhfwk_daemon: Initialize done");
 
-    // lite: the DM softbus listener does not register the node-state callback,
-    // so the daemon self-registers (softbus -> OnDeviceOnline bridge).
-    int32_t regRet = RegNodeDeviceStateCb(DHFWK_PKG_NAME, &g_dhfwkNodeStateCb);
-    if (regRet != 0) {
-        DHLOGE("dhfwk_daemon: RegNodeDeviceStateCb failed, ret = %{public}d", regRet);
-    } else {
-        DHLOGI("dhfwk_daemon: RegNodeDeviceStateCb ok");
-    }
-
     DHLOGI("dhfwk_daemon: trusted-device replay begin");
     accessManager->CheckTrustedDeviceOnline();
     DHLOGI("dhfwk_daemon: trusted-device replay done");
 
-    DHLOGI("dhfwk_daemon: softbus listening (node-state callback registered)");
     DHLOGI("dhfwk_daemon: main loop enter");
     while (g_running) {
         sleep(SLEEP_INTERVAL_SECONDS);
