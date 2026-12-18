@@ -24,6 +24,7 @@
 #include "distributed_hardware_log.h"
 #include "dh_context.h"
 #include "dh_utils_tool.h"
+#include "event_runner.h"
 
 namespace OHOS {
 namespace DistributedHardware {
@@ -43,6 +44,24 @@ void TestGetDistributedHardwareCallback::OnError(const std::string &networkId, i
 {
     (void)networkId;
     (void)error;
+}
+
+/* One-shot pre-initialization of the main event runner, runs once per fuzz session.
+ * The lazy initialization inside EventRunner::GetMainEventRunner is an unsynchronized
+ * check-then-act on a static shared_ptr, and every dedicated runner thread calls it
+ * at its Run() entry, so concurrent first calls can race into a torn assignment and
+ * later ref-count operations on a mismatched control block, reported by ASAN as
+ * heap-use-after-free. Creating the main runner here, single-threaded and before any
+ * sub-function spawns runner threads, closes that window: the library never resets
+ * the static after the first assignment, so all later calls are reads only.
+ */
+void EnsureMainEventRunnerInit()
+{
+    static bool inited = []() {
+        OHOS::AppExecFwk::EventRunner::GetMainEventRunner();
+        return true;
+    }();
+    (void)inited;
 }
 
 void SyncDeviceInfoFromDBFuzzTest(const uint8_t* data, size_t size)
@@ -119,6 +138,7 @@ void HasCapabilityFuzzTest(const uint8_t* data, size_t size)
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
+    OHOS::DistributedHardware::EnsureMainEventRunnerInit();
     /* Run your code on data */
     OHOS::DistributedHardware::SyncDeviceInfoFromDBFuzzTest(data, size);
     OHOS::DistributedHardware::AddCapabilityInMemFuzzTest(data, size);
