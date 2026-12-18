@@ -159,6 +159,10 @@ ohos_shared_library("distributedhardwarefwksvr") {
     defines += [ "DHARDWARE_SINK_LOCAL_INIT" ]
   }
 
+  if (distributed_hardware_fwk_cap_active_query_switch) {
+    defines += [ "DHARDWARE_CAP_ACTIVE_QUERY_SWITCH" ]
+  }
+
   external_deps = [
     "ability_base:want",
     "ability_runtime:ability_manager",
