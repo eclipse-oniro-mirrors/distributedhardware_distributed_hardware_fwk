@@ -31,6 +31,25 @@
 
 namespace OHOS {
 namespace DistributedHardware {
+/* Process-wide one-shot initialization: runs once per fuzz session instead of an
+ * Init/UnInit pair per input, so a single input no longer pays thread create/join
+ * cycles. The call sequence also covers two robustness paths: the duplicate Init
+ * relies on the ReleaseRunner guard at the DHCommTool::Init entry (without that
+ * guard, re-assigning a joinable std::thread terminates the process), and the
+ * UnInit-then-rebuild mirrors a quick offline-then-online device cycle.
+ * The manager is left in the initialized state for the APIs under test. */
+void EnsureComponentManagerInit()
+{
+    static bool inited = []() {
+        ComponentManager::GetInstance().Init();
+        ComponentManager::GetInstance().Init();
+        ComponentManager::GetInstance().UnInit();
+        ComponentManager::GetInstance().Init();
+        return true;
+    }();
+    (void)inited;
+}
+
 void ComponentManagerFuzzTest(const uint8_t* data, size_t size)
 {
     if ((data == nullptr) || (size < sizeof(int32_t) + sizeof(int32_t) + sizeof(uint32_t))) {
@@ -53,7 +72,6 @@ void ComponentManagerFuzzTest(const uint8_t* data, size_t size)
         .dhType = dhType
     };
 
-    ComponentManager::GetInstance().Init();
     ComponentManager::GetInstance().Enable(networkId, uuid, dhId, dhType);
     ComponentManager::GetInstance().Disable(networkId, uuid, dhId, dhType);
     ComponentManager::GetInstance().CheckDemandStart(udId, uuid, dhType, enableSource);
@@ -67,7 +85,6 @@ void ComponentManagerFuzzTest(const uint8_t* data, size_t size)
     ComponentManager::GetInstance().DisableSource(networkId, dhDescriptor, callingUid, callingPid);
     ComponentManager::GetInstance().ForceDisableSink(dhDescriptor);
     ComponentManager::GetInstance().ForceDisableSource(networkId, dhDescriptor);
-    ComponentManager::GetInstance().UnInit();
 }
 
 void OnDataSyncTriggerFuzzTest(const uint8_t* data, size_t size)
@@ -102,6 +119,7 @@ void OnStateChangedFuzzTest(const uint8_t* data, size_t size)
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
     /* Run your code on data */
+    OHOS::DistributedHardware::EnsureComponentManagerInit();
     OHOS::DistributedHardware::ComponentManagerFuzzTest(data, size);
     OHOS::DistributedHardware::OnDataSyncTriggerFuzzTest(data, size);
     OHOS::DistributedHardware::OnStateChangedFuzzTest(data, size);

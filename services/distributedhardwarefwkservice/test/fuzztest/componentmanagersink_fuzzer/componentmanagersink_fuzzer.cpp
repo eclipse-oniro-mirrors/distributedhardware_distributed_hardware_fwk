@@ -28,6 +28,25 @@
 
 namespace OHOS {
 namespace DistributedHardware {
+/* Process-wide one-shot initialization: runs once per fuzz session instead of an
+ * Init/UnInit pair inside every sub-function, so a single input no longer pays four
+ * thread create/join cycles. The call sequence also covers two robustness paths:
+ * the duplicate Init relies on the ReleaseRunner guard at the DHCommTool::Init entry
+ * (without that guard, re-assigning a joinable std::thread terminates the process),
+ * and the UnInit-then-rebuild mirrors a quick offline-then-online device cycle.
+ * The manager is left in the initialized state for the APIs under test. */
+void EnsureComponentManagerInit()
+{
+    static bool inited = []() {
+        ComponentManager::GetInstance().Init();
+        ComponentManager::GetInstance().Init();
+        ComponentManager::GetInstance().UnInit();
+        ComponentManager::GetInstance().Init();
+        return true;
+    }();
+    (void)inited;
+}
+
 void EnableSinkWithCustomParamsFuzzTest(const uint8_t* data, size_t size)
 {
     if ((data == nullptr) || (size < sizeof(int32_t) + sizeof(int32_t) + sizeof(uint32_t))) {
@@ -44,10 +63,8 @@ void EnableSinkWithCustomParamsFuzzTest(const uint8_t* data, size_t size)
         .dhType = dhType,
         .customParams = customParams
     };
-    ComponentManager::GetInstance().Init();
     ComponentManager::GetInstance().EnableSink(dhDescriptor, callingUid, callingPid);
     ComponentManager::GetInstance().DisableSink(dhDescriptor, callingUid, callingPid);
-    ComponentManager::GetInstance().UnInit();
 }
 
 void EnableSourceWithCustomParamsFuzzTest(const uint8_t* data, size_t size)
@@ -67,10 +84,8 @@ void EnableSourceWithCustomParamsFuzzTest(const uint8_t* data, size_t size)
         .dhType = dhType,
         .customParams = customParams
     };
-    ComponentManager::GetInstance().Init();
     ComponentManager::GetInstance().EnableSource(networkId, dhDescriptor, callingUid, callingPid);
     ComponentManager::GetInstance().DisableSource(networkId, dhDescriptor, callingUid, callingPid);
-    ComponentManager::GetInstance().UnInit();
 }
 
 void ForceDisableWithCustomParamsFuzzTest(const uint8_t* data, size_t size)
@@ -88,10 +103,8 @@ void ForceDisableWithCustomParamsFuzzTest(const uint8_t* data, size_t size)
         .dhType = dhType,
         .customParams = customParams
     };
-    ComponentManager::GetInstance().Init();
     ComponentManager::GetInstance().ForceDisableSink(dhDescriptor);
     ComponentManager::GetInstance().ForceDisableSource(networkId, dhDescriptor);
-    ComponentManager::GetInstance().UnInit();
 }
 
 void EnableSinkWithTokenIdFuzzTest(const uint8_t* data, size_t size)
@@ -110,10 +123,8 @@ void EnableSinkWithTokenIdFuzzTest(const uint8_t* data, size_t size)
         .dhType = dhType,
         .firstCallingTokenId = firstCallingTokenId
     };
-    ComponentManager::GetInstance().Init();
     ComponentManager::GetInstance().EnableSink(dhDescriptor, callingUid, callingPid);
     ComponentManager::GetInstance().DisableSink(dhDescriptor, callingUid, callingPid);
-    ComponentManager::GetInstance().UnInit();
 }
 }
 }
@@ -122,6 +133,7 @@ void EnableSinkWithTokenIdFuzzTest(const uint8_t* data, size_t size)
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
     /* Run your code on data */
+    OHOS::DistributedHardware::EnsureComponentManagerInit();
     OHOS::DistributedHardware::EnableSinkWithCustomParamsFuzzTest(data, size);
     OHOS::DistributedHardware::EnableSourceWithCustomParamsFuzzTest(data, size);
     OHOS::DistributedHardware::ForceDisableWithCustomParamsFuzzTest(data, size);
