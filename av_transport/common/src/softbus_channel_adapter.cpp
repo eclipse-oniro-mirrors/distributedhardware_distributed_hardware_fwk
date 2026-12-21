@@ -762,10 +762,6 @@ void SoftbusChannelAdapter::CancelPendingAuthorization(const std::string &networ
 
 void SoftbusChannelAdapter::HandleAuthorizationTimeout(const std::string &requestId)
 {
-    if (DAudioAccessConfigManager::GetInstance().IsSkipEncoderAuth()) {
-        AVTRANS_LOGI("Mic fake open, keep waiting for user authorization decision");
-        return;
-    }
     AVTRANS_LOGE("Authorization timeout, requestId: %{public}s", GetAnonyString(requestId).c_str());
 
     std::string networkId;

@@ -727,8 +727,8 @@ HWTEST_F(AvTransportAudioEncoderFilterTest, HandleAuthorizationTimeout_001, test
     std::string networkId = "networkId_timeout_001";
     adapter.pendingAuthRequests_[reqId] = networkId;
     adapter.HandleAuthorizationTimeout(reqId);
-    EXPECT_NE(adapter.pendingAuthRequests_.find(reqId), adapter.pendingAuthRequests_.end());
-    EXPECT_FALSE(DAudioAccessConfigManager::GetInstance().HasAuthorizationDecision(networkId));
+    EXPECT_EQ(adapter.pendingAuthRequests_.find(reqId), adapter.pendingAuthRequests_.end());
+    EXPECT_FALSE(DAudioAccessConfigManager::GetInstance().IsAuthorizationGranted(networkId));
     adapter.pendingAuthRequests_.clear();
     DAudioAccessConfigManager::GetInstance().SetSkipEncoderAuth(false);
 }
