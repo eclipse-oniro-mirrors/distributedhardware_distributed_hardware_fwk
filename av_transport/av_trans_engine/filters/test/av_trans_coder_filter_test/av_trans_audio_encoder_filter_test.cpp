@@ -747,5 +747,48 @@ HWTEST_F(AvTransportAudioEncoderFilterTest, HandleAuthorizationTimeout_002, test
     EXPECT_FALSE(DAudioAccessConfigManager::GetInstance().IsAuthorizationGranted(networkId));
     adapter.pendingAuthRequests_.clear();
 }
+
+HWTEST_F(AvTransportAudioEncoderFilterTest, CancelPendingAuthorization_003, testing::ext::TestSize.Level1)
+{
+    auto &adapter = SoftbusChannelAdapter::GetInstance();
+    adapter.pendingAuthRequests_.clear();
+    adapter.authTimerCancelFlags_.clear();
+    std::string reqId = "req_004";
+    std::string networkId = "networkId_004";
+    adapter.pendingAuthRequests_[reqId] = networkId;
+    adapter.CancelPendingAuthorization(networkId);
+    EXPECT_EQ(adapter.pendingAuthRequests_.find(reqId), adapter.pendingAuthRequests_.end());
+    adapter.pendingAuthRequests_.clear();
+    adapter.authTimerCancelFlags_.clear();
+}
+
+HWTEST_F(AvTransportAudioEncoderFilterTest, HandleAuthorizationTimeout_003, testing::ext::TestSize.Level1)
+{
+    DAudioAccessConfigManager::GetInstance().ClearAccessConfig();
+    DAudioAccessConfigManager::GetInstance().SetSkipEncoderAuth(false);
+    auto &adapter = SoftbusChannelAdapter::GetInstance();
+    adapter.pendingAuthRequests_.clear();
+    std::string reqId = "req_timeout_003";
+    std::string networkId = "networkId_timeout_003";
+    adapter.HandleAuthorizationTimeout(reqId);
+    EXPECT_FALSE(DAudioAccessConfigManager::GetInstance().HasAuthorizationDecision(networkId));
+    adapter.pendingAuthRequests_.clear();
+}
+
+HWTEST_F(AvTransportAudioEncoderFilterTest, HandleAuthorizationTimeout_004, testing::ext::TestSize.Level1)
+{
+    DAudioAccessConfigManager::GetInstance().ClearAccessConfig();
+    DAudioAccessConfigManager::GetInstance().SetSkipEncoderAuth(false);
+    auto &adapter = SoftbusChannelAdapter::GetInstance();
+    adapter.pendingAuthRequests_.clear();
+    std::string reqId = "req_timeout_004";
+    std::string networkId = "networkId_timeout_004";
+    adapter.pendingAuthRequests_[reqId] = networkId;
+    DAudioAccessConfigManager::GetInstance().SetAuthorizationGranted(networkId, true);
+    adapter.HandleAuthorizationTimeout(reqId);
+    EXPECT_EQ(adapter.pendingAuthRequests_.find(reqId), adapter.pendingAuthRequests_.end());
+    EXPECT_FALSE(DAudioAccessConfigManager::GetInstance().IsAuthorizationGranted(networkId));
+    adapter.pendingAuthRequests_.clear();
+}
 } // namespace DistributedHardware
 } // namespace OHOS
