@@ -59,12 +59,6 @@ void HdfOperator::ResetRefCount()
     hdfLoadRef_ = 0;
 }
 
-bool HdfOperator::IsNeedErase()
-{
-    std::unique_lock<std::mutex> loadRefLocker(hdfLoadRefMutex_);
-    return hdfLoadRef_ <= 0;
-}
-
 FWK_IMPLEMENT_SINGLE_INSTANCE(HdfOperateManager);
 
 
@@ -80,54 +74,6 @@ void HdfOperateManager::ResetRefCount(DHType dhType)
     auto hdfOperate = itHdfOperate->second;
     hdfOperate->ResetRefCount();
     DHLOGI("reset ref count end, dhType = %{public}#X!", dhType);
-}
-
-int32_t HdfOperateManager::RigidGetSourcePtr(DHType dhType, IDistributedHardwareSource *&sourcePtr)
-{
-    DHLOGI("Rigid get source ptr begin, dhType = %{public}#X!", dhType);
-    std::lock_guard<std::mutex> locker(sourceHandlerDataMapMutex_);
-    auto itSourceHandlerData = sourceHandlerDataMap_.find(dhType);
-    if (itSourceHandlerData != sourceHandlerDataMap_.end()) {
-        auto &sourceHandlerData = itSourceHandlerData->second;
-        sourcePtr = sourceHandlerData.sourcePtr;
-        sourceHandlerData.refCount++;
-        DHLOGI("Source ptr already exists, only increase reference count, dhType = %{public}#X!", dhType);
-        return DH_FWK_SUCCESS;
-    }
-    // D2/DD-4 (TASK-3 merged): the hardcoded compSourceLoc dlopen fallback is
-    // removed on lite — L1 never enables the distributed source path (the
-    // EnableSource task branch is explicitly skipped with the frozen anchor in
-    // enable_task.cpp, and the camera source entry is stripped from
-    // distributed_hardware_components_cfg.json). Only previously registered
-    // entries (map hit above) can return a source pointer.
-    (void)sourcePtr;
-    DHLOGE("No source ptr registered and the dlopen fallback is removed on lite (D2), dhType = %{public}#X.",
-        dhType);
-    return ERR_DH_FWK_NO_HDF_SUPPORT;
-}
-
-int32_t HdfOperateManager::RigidReleaseSourcePtr(DHType dhType)
-{
-    DHLOGI("Rigid release source ptr begin, dhType = %{public}#X!", dhType);
-    std::lock_guard<std::mutex> locker(sourceHandlerDataMapMutex_);
-    auto itSourceHandlerData = sourceHandlerDataMap_.find(dhType);
-    if (itSourceHandlerData == sourceHandlerDataMap_.end()) {
-        DHLOGI("The source ptr has not been obtained yet, dhType = %{public}#X!", dhType);
-        return DH_FWK_SUCCESS;
-    }
-    auto &sourceHandlerData = itSourceHandlerData->second;
-    if (sourceHandlerData.refCount > 1) {
-        sourceHandlerData.refCount--;
-        DHLOGI("Source ptr is still in use, only reducing reference count, dhType = %{public}#X!", dhType);
-        return DH_FWK_SUCCESS;
-    }
-    if (dlclose(sourceHandlerData.sourceHandler) != 0) {
-        DHLOGE("dlclose failed, failed reason: %{public}s, dhType: %{public}" PRIu32, dlerror(), (uint32_t)dhType);
-        return ERR_DH_FWK_LOADER_DLCLOSE_FAIL;
-    }
-    sourceHandlerDataMap_.erase(itSourceHandlerData);
-    DHLOGI("Rigid release source ptr end, dhType = %{public}#X!", dhType);
-    return DH_FWK_SUCCESS;
 }
 
 bool HdfOperateManager::IsAnyHdfInuse()

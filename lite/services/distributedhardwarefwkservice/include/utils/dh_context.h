@@ -77,8 +77,6 @@ public:
     void RemoveOnlineDeviceIdEntryByNetworkId(const std::string &networkId);
     bool IsDeviceOnline(const std::string &uuid);
     size_t GetOnlineCount();
-    std::string GetNetworkIdByUUID(const std::string &uuid);
-    std::string GetUdidHashIdByUUID(const std::string &uuid);
     std::string GetUUIDByNetworkId(const std::string &networkId);
     std::string GetUDIDByNetworkId(const std::string &networkId);
     void AddRealTimeOnlineDeviceNetworkId(const std::string &networkId);
@@ -90,24 +88,13 @@ public:
     void AddOnlineDeviceOSType(const std::string &networkId, int32_t osType);
     void DeleteOnlineDeviceOSType(const std::string &networkId);
     bool IsDoubleFwkDevice(const std::string &networkId);
-    std::string GetDeviceIdByNetworkId(const std::string &networkId);
     /* DeviceId is which is hashed by sha256 */
-    std::string GetUUIDByDeviceId(const std::string &deviceId);
     /**
      * @brief Get the Network Id By Device Id object
      *
      * @param deviceId the device form uuid hash
      * @return std::string the networkId for the deviceId
      */
-
-    class CommonEventHandler {
-    public:
-        using Callback = std::function<void()>;
-        CommonEventHandler() = default;
-        ~CommonEventHandler() = default;
-        bool PostTask(const Callback &callback, const std::string &name = std::string(), int64_t delayTime = 0);
-    };
-    std::shared_ptr<DHContext::CommonEventHandler> GetEventHandler();
 
     uint32_t GetIsomerismConnectCount();
     void AddIsomerismConnectDev(const std::string &IsomerismDeviceId);
@@ -130,8 +117,6 @@ private:
 
     std::set<std::string> realTimeOnLineNetworkIdSet_;
     std::shared_mutex realTimeNetworkIdMutex_;
-
-    std::shared_ptr<DHContext::CommonEventHandler> eventHandler_;
 
     std::unordered_set<std::string> connectedDevIds_;
     std::shared_mutex connectDevMutex_;

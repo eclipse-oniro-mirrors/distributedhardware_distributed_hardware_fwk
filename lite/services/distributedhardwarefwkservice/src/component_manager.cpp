@@ -119,37 +119,6 @@ int32_t ComponentManager::UnInit()
     return DH_FWK_SUCCESS;
 }
 
-int32_t ComponentManager::RegisterStaticSink(DHType dhType, const std::shared_ptr<IHardwareHandler> &handler)
-{
-    // DD-3 (contracts C1): the daemon registers the statically linked camera
-    // sink handler after fwk Initialize(); InitCompSink() then reuses the
-    // registry instead of the (removed) dlopen sink path.
-    if (handler == nullptr) {
-        DHLOGE("RegisterStaticSink: handler is null, dhType = %{public}#X.", dhType);
-        return ERR_DH_FWK_LOADER_HANDLER_IS_NULL;
-    }
-    int32_t ret = handler->Initialize();
-    if (ret != DH_FWK_SUCCESS) {
-        DHLOGE("RegisterStaticSink: handler Initialize failed, dhType = %{public}#X, ret = %{public}d.",
-            dhType, ret);
-        return ret;
-    }
-    {
-        std::lock_guard<std::mutex> lock(staticSinkMutex_);
-        if (staticSinkInstanceMap_.find(dhType) != staticSinkInstanceMap_.end()) {
-            DHLOGE("RegisterStaticSink: dhType = %{public}#X already has a static sink instance, reject.",
-                dhType);
-            return ERR_DH_FWK_LOADER_HANDLER_LOAD;
-        }
-        if (staticSinkMap_.find(dhType) != staticSinkMap_.end()) {
-            DHLOGW("RegisterStaticSink: replacing existing static sink, dhType = %{public}#X.", dhType);
-        }
-        staticSinkMap_[dhType] = handler;
-    }
-    DHLOGI("RegisterStaticSink success, dhType = %{public}#X.", dhType);
-    return DH_FWK_SUCCESS;
-}
-
 int32_t ComponentManager::RegisterStaticSink(DHType dhType, const std::shared_ptr<IHardwareHandler> &handler,
     const std::shared_ptr<IDistributedHardwareSink> &sink)
 {
@@ -476,56 +445,6 @@ int32_t ComponentManager::GetEnableParam(const std::string &networkId, const std
     return ERR_DH_FWK_COMPONENT_GET_ENABLE_PARAM_FAILED;
 }
 
-int32_t ComponentManager::GetVersionFromVerMgr(const std::string &uuid, const DHType dhType,
-    std::string &version, bool isSink)
-{
-    return ERR_DH_FWK_TYPE_NOT_EXIST;
-}
-
-int32_t ComponentManager::GetVersionFromVerInfoMgr(const std::string &uuid, const DHType dhType,
-    std::string &version, bool isSink)
-{
-    return ERR_DH_FWK_TYPE_NOT_EXIST;
-}
-
-int32_t ComponentManager::GetVersion(const std::string &uuid, DHType dhType, std::string &version, bool isSink)
-{
-    if (!IsIdLengthValid(uuid)) {
-        return ERR_DH_FWK_PARA_INVALID;
-    }
-    int32_t ret = GetVersionFromVerMgr(uuid, dhType, version, isSink);
-    if ((ret == DH_FWK_SUCCESS) && (!version.empty())) {
-        return DH_FWK_SUCCESS;
-    }
-
-    ret = GetVersionFromVerInfoMgr(uuid, dhType, version, isSink);
-    if ((ret == DH_FWK_SUCCESS) && (!version.empty())) {
-        return DH_FWK_SUCCESS;
-    }
-
-    return ret;
-}
-
-void ComponentManager::UpdateVersionCache(const std::string &uuid, const VersionInfo &versionInfo)
-{
-}
-
-void ComponentManager::DumpLoadedCompsource(std::set<DHType> &compSourceType)
-{
-    std::unique_lock<std::shared_mutex> lock(compSourceMutex_);
-    for (auto compSource : compSource_) {
-        compSourceType.emplace(compSource.first);
-    }
-}
-
-void ComponentManager::DumpLoadedCompsink(std::set<DHType> &compSinkType)
-{
-    std::unique_lock<std::shared_mutex> lock(compSinkMutex_);
-    for (auto compSink : compSink_) {
-        compSinkType.emplace(compSink.first);
-    }
-}
-
 void ComponentManager::DoRecover(DHType dhType)
 {
     int32_t ret = pthread_setname_np(pthread_self(), DO_RECOVER);
@@ -542,61 +461,6 @@ void ComponentManager::DoRecover(DHType dhType)
     RecoverAutoEnableSource(dhType);
     RecoverActiveEnableSink(dhType);
     RecoverActiveEnableSource(dhType);
-}
-
-std::map<DHType, IDistributedHardwareSink*> ComponentManager::GetDHSinkInstance()
-{
-    SharedMutexReadLock lock(compSinkMutex_);
-    return compSink_;
-}
-
-bool ComponentManager::IsIdenticalAccount(const std::string &networkId)
-{
-    if (!IsIdLengthValid(networkId)) {
-        return false;
-    }
-    // lite (DM pure-C vtable SDK @fae6ed46): adapted from the C++ SDK form
-    // (DeviceManager::GetInstance().GetTrustedDeviceList + scoped DmAuthForm);
-    // the C enum members carry the DM_AUTH_FORM_ prefix (dm_device_info_c.h).
-    DmAuthForm authForm = DM_AUTH_FORM_INVALID_TYPE;
-    DeviceManager *dm = DmDeviceManagerGetInstance();
-    if (dm == nullptr || dm->vtable == nullptr || dm->vtable->GetTrustedDeviceList == nullptr) {
-        DHLOGE("DM lite instance or GetTrustedDeviceList is unavailable");
-        return false;
-    }
-    DmString pkgName = DmStringCreate(DH_FWK_PKG_NAME);
-    DmString extra = DmStringCreateEmpty();
-    DmVec_DmDeviceInfo dmList;
-    (void)DmVec_DmDeviceInfo_Init(&dmList);
-    int32_t ret = dm->vtable->GetTrustedDeviceList(&pkgName, &extra, &dmList);
-    DmStringDestroy(&pkgName);
-    DmStringDestroy(&extra);
-    if (ret != DH_FWK_SUCCESS) {
-        DHLOGE("GetTrustedDeviceList failed, ret = %{public}d", ret);
-        DmVec_DmDeviceInfo_Destroy(&dmList);
-        return false;
-    }
-    int32_t count = DmVec_DmDeviceInfo_Size(&dmList);
-    if (count <= 0 || count > MAX_ONLINE_DEVICE_SIZE) {
-        DHLOGE("DeviceList size is invalid!");
-        DmVec_DmDeviceInfo_Destroy(&dmList);
-        return false;
-    }
-    for (int32_t i = 0; i < count; i++) {
-        const DmDeviceInfo *deviceInfo = DmVec_DmDeviceInfo_At(&dmList, i);
-        if (deviceInfo == nullptr) {
-            continue;
-        }
-        if (std::string(deviceInfo->networkId, strnlen(deviceInfo->networkId, DM_MAX_DEVICE_ID_LEN)) == networkId) {
-            authForm = deviceInfo->authForm;
-            break;
-        }
-    }
-    DmVec_DmDeviceInfo_Destroy(&dmList);
-    if (authForm == DM_AUTH_FORM_IDENTICAL_ACCOUNT) {
-        return true;
-    }
-    return false;
 }
 
 int32_t ComponentManager::InitAVSyncSharedMemory()

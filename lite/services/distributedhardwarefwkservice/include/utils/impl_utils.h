@@ -100,14 +100,6 @@ struct TaskParam {
     // custom params for enable (JSON format)
     std::string customParams;
 };
-
-struct TaskDump {
-    std::string id;
-    TaskType taskType;
-    TaskParam taskParm;
-    TaskState taskState;
-    std::vector<TaskStep> taskSteps;
-};
 } // namespace DistributedHardware
 } // namespace OHOS
 #endif

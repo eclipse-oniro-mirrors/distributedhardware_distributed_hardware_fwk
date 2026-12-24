@@ -159,6 +159,49 @@ int32_t AccessManager::RegisterDevStateCallback()
     return ret;
 }
 
+void AccessManager::CheckTrustedDeviceOnline()
+{
+    DeviceManager *dm = GetDmLiteInstance();
+    if (dm == nullptr || dm->vtable->GetTrustedDeviceList == nullptr) {
+        DHLOGE("GetTrustedDeviceList is unavailable on the DM lite SDK");
+        return;
+    }
+    DmString pkgName = DmStringCreate(DH_FWK_PKG_NAME);
+    DmString extra = DmStringCreateEmpty();
+    DmVec_DmDeviceInfo dmList;
+    (void)DmVec_DmDeviceInfo_Init(&dmList);
+    int32_t ret = dm->vtable->GetTrustedDeviceList(&pkgName, &extra, &dmList);
+    DmStringDestroy(&pkgName);
+    DmStringDestroy(&extra);
+    if (ret != DH_FWK_SUCCESS) {
+        DHLOGE("GetTrustedDeviceList failed, ret = %{public}d", ret);
+        DmVec_DmDeviceInfo_Destroy(&dmList);
+        return;
+    }
+    int32_t count = DmVec_DmDeviceInfo_Size(&dmList);
+    if (count <= 0 || count > MAX_ONLINE_DEVICE_SIZE) {
+        DHLOGE("DeviceList size is invalid!");
+        DmVec_DmDeviceInfo_Destroy(&dmList);
+        return;
+    }
+    for (int32_t i = 0; i < count; i++) {
+        const DmDeviceInfo *info = DmVec_DmDeviceInfo_At(&dmList, i);
+        if (info == nullptr) {
+            continue;
+        }
+        const auto networkId = std::string(info->networkId, strnlen(info->networkId, DM_MAX_DEVICE_ID_LEN));
+        const auto uuid = GetUUIDByDm(networkId);
+        const auto udid = GetUDIDByDm(networkId);
+        int32_t osType = GetDeviceSystemType(ExtraDataToString(info->extraData));
+        DHLOGI("Send trusted device online, networkId = %{public}s, uuid = %{public}s, udid = %{public}s, "
+            "osType = %{public}d", GetAnonyString(networkId).c_str(), GetAnonyString(uuid).c_str(),
+            GetAnonyString(udid).c_str(), osType);
+        DistributedHardwareManagerFactory::GetInstance().SendOnLineEvent(networkId, uuid, udid,
+            info->deviceTypeId, osType);
+    }
+    DmVec_DmDeviceInfo_Destroy(&dmList);
+}
+
 int32_t AccessManager::UnRegisterDevStateCallback()
 {
     DeviceManager *dm = GetDmLiteInstance();
@@ -316,49 +359,6 @@ void AccessManager::OnDeviceChanged(const DmDeviceInfo &deviceInfo)
 {
     (void)deviceInfo;
     return;
-}
-
-void AccessManager::CheckTrustedDeviceOnline()
-{
-    DeviceManager *dm = GetDmLiteInstance();
-    if (dm == nullptr || dm->vtable->GetTrustedDeviceList == nullptr) {
-        DHLOGE("GetTrustedDeviceList is unavailable on the DM lite SDK");
-        return;
-    }
-    DmString pkgName = DmStringCreate(DH_FWK_PKG_NAME);
-    DmString extra = DmStringCreateEmpty();
-    DmVec_DmDeviceInfo dmList;
-    (void)DmVec_DmDeviceInfo_Init(&dmList);
-    int32_t ret = dm->vtable->GetTrustedDeviceList(&pkgName, &extra, &dmList);
-    DmStringDestroy(&pkgName);
-    DmStringDestroy(&extra);
-    if (ret != DH_FWK_SUCCESS) {
-        DHLOGE("GetTrustedDeviceList failed, ret = %{public}d", ret);
-        DmVec_DmDeviceInfo_Destroy(&dmList);
-        return;
-    }
-    int32_t count = DmVec_DmDeviceInfo_Size(&dmList);
-    if (count <= 0 || count > MAX_ONLINE_DEVICE_SIZE) {
-        DHLOGE("DeviceList size is invalid!");
-        DmVec_DmDeviceInfo_Destroy(&dmList);
-        return;
-    }
-    for (int32_t i = 0; i < count; i++) {
-        const DmDeviceInfo *info = DmVec_DmDeviceInfo_At(&dmList, i);
-        if (info == nullptr) {
-            continue;
-        }
-        const auto networkId = std::string(info->networkId, strnlen(info->networkId, DM_MAX_DEVICE_ID_LEN));
-        const auto uuid = GetUUIDByDm(networkId);
-        const auto udid = GetUDIDByDm(networkId);
-        int32_t osType = GetDeviceSystemType(ExtraDataToString(info->extraData));
-        DHLOGI("Send trusted device online, networkId = %{public}s, uuid = %{public}s, udid = %{public}s, "
-            "osType = %{public}d", GetAnonyString(networkId).c_str(), GetAnonyString(uuid).c_str(),
-            GetAnonyString(udid).c_str(), osType);
-        DistributedHardwareManagerFactory::GetInstance().SendOnLineEvent(networkId, uuid, udid,
-            info->deviceTypeId, osType);
-    }
-    DmVec_DmDeviceInfo_Destroy(&dmList);
 }
 
 } // namespace DistributedHardware

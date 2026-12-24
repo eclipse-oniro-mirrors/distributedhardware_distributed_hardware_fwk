@@ -149,10 +149,13 @@ void DistributedHardwareManagerFactory::UnInit()
     CheckExitSAOrNot();
 }
 
+void DistributedHardwareManagerFactory::DelaySaStatusTask()
+{
+}
+
 void DistributedHardwareManagerFactory::ExitDHFWK()
 {
     DHLOGI("No device online or deviceList is over size, exit sa process");
-    SetSAProcessState(true);
 }
 
 void DistributedHardwareManagerFactory::CheckExitSAOrNot()
@@ -203,8 +206,14 @@ int32_t DistributedHardwareManagerFactory::SendOnLineEvent(const std::string &ne
     }
 
     if (flagUnInit_.load()) {
-        DHLOGE("is in uniniting, can not process online event.");
-        return ERR_DH_FWK_HARDWARE_MANAGER_INIT_FAILED;
+        /* lite daemon stays alive after all devices go offline; an incoming
+         * online event ends the all-offline window. The flag's only clear
+         * site is the end of Factory::UnInit's full path, which is skipped
+         * when UnInit early-returns on releaseStatus_ — a stale flag would
+         * reject every online event (-10502) forever. */
+        DHLOGW("clear stale uninit flag on incoming online event, networkId: %{public}s",
+            GetAnonyString(networkId).c_str());
+        flagUnInit_.store(false);
     }
 
     if (DHContext::GetInstance().IsDeviceOnline(uuid)) {
@@ -225,8 +234,6 @@ int32_t DistributedHardwareManagerFactory::SendOnLineEvent(const std::string &ne
     if (osType == OLD_HO_DEVICE_TYPE || osType == NEW_HO_DEVICE_TYPE) {
         DHLOGE("double frame device, networkId = %{public}s, uuid = %{public}s, udid = %{public}s, need clear data.",
             GetAnonyString(networkId).c_str(), GetAnonyString(uuid).c_str(), GetAnonyString(udid).c_str());
-        ClearRemoteDeviceMetaInfoData(udid, uuid);
-        ClearRemoteDeviceLocalInfoData(uuid);
     }
     auto onlineResult = DistributedHardwareManager::GetInstance().SendOnLineEvent(networkId, uuid, udid, deviceType);
     if (onlineResult != DH_FWK_SUCCESS) {
@@ -253,6 +260,17 @@ int32_t DistributedHardwareManagerFactory::SendOffLineEvent(const std::string &n
         return ERR_DH_FWK_HARDWARE_MANAGER_DEVICE_REPEAT_OFFLINE;
     }
 
+    /* Atomic idempotency: remove the uuid-level online mark synchronously here.
+     * The original implementation removed it only inside the async OffLineTask
+     * (offline_task.cpp), leaving check-vs-delete separated by the whole task
+     * queue — while OffLineTask is stuck in its disable state machine every
+     * duplicate offline event passes the dedup check and creates another
+     * OffLineTask. This entry path is serialized against OnDeviceOnline by
+     * AccessManager::accessMutex_, so check+delete share one synchronous
+     * critical section. The async removal in OffLineTask stays as a
+     * (idempotent) safety net. */
+    DHContext::GetInstance().RemoveOnlineDeviceIdEntryByNetworkId(networkId);
+
     DHContext::GetInstance().DeleteRealTimeOnlineDeviceNetworkId(networkId);
     if (DHContext::GetInstance().GetRealTimeOnlineDeviceCount() == 0 &&
         DHContext::GetInstance().GetIsomerismConnectCount() == 0) {
@@ -272,36 +290,10 @@ int32_t DistributedHardwareManagerFactory::Dump(const std::vector<std::string> &
     return DistributedHardwareManager::GetInstance().Dump(argsStr, result);
 }
 
-void DistributedHardwareManagerFactory::ClearRemoteDeviceMetaInfoData(const std::string &peerudid,
-    const std::string &peeruuid)
-{
-}
-
-void DistributedHardwareManagerFactory::ClearRemoteDeviceLocalInfoData(const std::string &peeruuid)
-{
-}
-
-void DistributedHardwareManagerFactory::SetSAProcessState(bool saState)
-{
-    DHLOGI("Set SA process state: %{public}d", saState);
-    isIdle_.store(saState);
-}
-
 void DistributedHardwareManagerFactory::ActiveSyncDataByNetworkId(const std::string &networkId)
 {
     DHLOGI("active sync data, networkId: %{public}s", GetAnonyString(networkId).c_str());
 }
 
-int32_t DistributedHardwareManagerFactory::CreateSaStatusHandler()
-{
-}
-
-void DistributedHardwareManagerFactory::DelaySaStatusTask()
-{
-}
-
-void DistributedHardwareManagerFactory::SetSaToCritical()
-{
-}
 } // namespace DistributedHardware
 } // namespace OHOS

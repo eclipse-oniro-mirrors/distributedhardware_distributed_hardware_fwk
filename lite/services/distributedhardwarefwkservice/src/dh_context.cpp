@@ -42,25 +42,12 @@ FWK_IMPLEMENT_SINGLE_INSTANCE(DHContext);
 DHContext::DHContext()
 {
     DHLOGI("Ctor DHContext");
-    eventHandler_ = std::make_shared<DHContext::CommonEventHandler>();
     RegisDHFWKIsomerismListener();
 }
 
 DHContext::~DHContext()
 {
     DHLOGI("Dtor DHContext");
-}
-
-
-std::shared_ptr<DHContext::CommonEventHandler> DHContext::GetEventHandler()
-{
-    return eventHandler_;
-}
-
-bool DHContext::CommonEventHandler::PostTask(const Callback &callback, const std::string &name, int64_t delayTime)
-{
-    std::thread(callback).detach();
-    return true;
 }
 
 
@@ -132,38 +119,6 @@ size_t DHContext::GetOnlineCount()
     return devIdEntrySet_.size();
 }
 
-std::string DHContext::GetNetworkIdByUUID(const std::string &uuid)
-{
-    if (!IsIdLengthValid(uuid)) {
-        return "";
-    }
-    std::unique_lock<std::shared_mutex> lock(onlineDevMutex_);
-    std::string networkId = "";
-    for (auto iter = devIdEntrySet_.begin(); iter != devIdEntrySet_.end(); iter++) {
-        if (iter->uuid == uuid) {
-            networkId = iter->networkId;
-            break;
-        }
-    }
-    return networkId;
-}
-
-std::string DHContext::GetUdidHashIdByUUID(const std::string &uuid)
-{
-    if (!IsIdLengthValid(uuid)) {
-        return "";
-    }
-    std::unique_lock<std::shared_mutex> lock(onlineDevMutex_);
-    std::string udidHash = "";
-    for (auto iter = devIdEntrySet_.begin(); iter != devIdEntrySet_.end(); iter++) {
-        if (iter->uuid == uuid) {
-            udidHash = iter->udidHash;
-            break;
-        }
-    }
-    return udidHash;
-}
-
 std::string DHContext::GetUUIDByNetworkId(const std::string &networkId)
 {
     if (!IsIdLengthValid(networkId)) {
@@ -194,22 +149,6 @@ std::string DHContext::GetUDIDByNetworkId(const std::string &networkId)
         }
     }
     return udid;
-}
-
-std::string DHContext::GetUUIDByDeviceId(const std::string &deviceId)
-{
-    if (!IsIdLengthValid(deviceId)) {
-        return "";
-    }
-    std::unique_lock<std::shared_mutex> lock(onlineDevMutex_);
-    std::string uuid = "";
-    for (auto iter = devIdEntrySet_.begin(); iter != devIdEntrySet_.end(); iter++) {
-        if (iter->deviceId == deviceId || iter->udidHash == deviceId) {
-            uuid = iter->uuid;
-            break;
-        }
-    }
-    return uuid;
 }
 
 void DHContext::AddRealTimeOnlineDeviceNetworkId(const std::string &networkId)
@@ -352,22 +291,6 @@ uint16_t DHContext::GetDeviceTypeByNetworkId(const std::string &networkId)
         return static_cast<uint16_t>(DmDeviceType::DEVICE_TYPE_UNKNOWN);
     }
     return onlineDevTypeMap_[networkId];
-}
-
-std::string DHContext::GetDeviceIdByNetworkId(const std::string &networkId)
-{
-    if (!IsIdLengthValid(networkId)) {
-        return "";
-    }
-    std::unique_lock<std::shared_mutex> lock(onlineDevMutex_);
-    std::string deviceId = "";
-    for (auto iter = devIdEntrySet_.begin(); iter != devIdEntrySet_.end(); iter++) {
-        if (iter->networkId == networkId) {
-            deviceId = iter->deviceId;
-            break;
-        }
-    }
-    return deviceId;
 }
 
 void DHContext::AddOnlineDeviceOSType(const std::string &networkId, int32_t osType)

@@ -26,7 +26,6 @@ namespace DistributedHardware {
 class DeviceParamMgr {
     FWK_DECLARE_SINGLE_INSTANCE(DeviceParamMgr);
 public:
-    void QueryDeviceDataSyncMode();
     bool GetDeviceSyncDataMode();
     bool QueryUserBelongToSpace();
     bool QueryDeviceSpaceMode();

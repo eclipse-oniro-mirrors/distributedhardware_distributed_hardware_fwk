@@ -54,18 +54,6 @@ void Publisher::RegisterListener(const DHTopic topic, const sptr<IPublisherListe
     publisherItems_[topic]->AddListener(listener);
 }
 
-void Publisher::UnregisterListener(const DHTopic topic, const sptr<IPublisherListener> listener)
-{
-    if (!IsTopicExist(topic)) {
-        return;
-    }
-    if (publisherItems_[topic] == nullptr) {
-        DHLOGE("The topic: %{public}u, point is null.", static_cast<uint32_t>(topic));
-        return;
-    }
-    publisherItems_[topic]->RemoveListener(listener);
-}
-
 void Publisher::PublishMessage(const DHTopic topic, const std::string &message)
 {
     if (!IsTopicExist(topic)) {

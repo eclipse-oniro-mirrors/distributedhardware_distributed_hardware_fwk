@@ -36,19 +36,6 @@ namespace {
     const char *DATA_SYNC_PARAM = "persist.distributed_scene.sys_settings_data_sync";
 }
 FWK_IMPLEMENT_SINGLE_INSTANCE(DeviceParamMgr);
-void DeviceParamMgr::QueryDeviceDataSyncMode()
-{
-    char paramBuf[BUF_LENTH] = {0};
-    int32_t ret = GetParameter(DATA_SYNC_PARAM, "", paramBuf, BUF_LENTH);
-    DHLOGI("The device paramBuf: %{public}s", paramBuf);
-    if (ret > 0 && strncmp(paramBuf, SYNC_TYPE_E2E, strlen(SYNC_TYPE_E2E)) == 0) {
-        DHLOGI("Determining the e2e device succeeded.");
-        isDeviceE2ESync_.store(true);
-        return;
-    }
-    DHLOGW("Determining is not e2e device");
-}
-
 bool DeviceParamMgr::QueryUserBelongToSpace()
 {
     DHLOGI("User is not an enterprise user.");

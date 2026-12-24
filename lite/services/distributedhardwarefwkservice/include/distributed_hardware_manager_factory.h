@@ -35,27 +35,21 @@ public:
         uint16_t deviceType, int32_t osType);
     int32_t SendOffLineEvent(const std::string &networkId, const std::string &uuid, const std::string &udid,
         uint16_t deviceType);
-    void ClearRemoteDeviceMetaInfoData(const std::string &peerudid, const std::string &peeruuid);
-    void ClearRemoteDeviceLocalInfoData(const std::string &peeruuid);
 
     int Dump(const std::vector<std::string> &argsStr, std::string &result);
     void UnInit();
-    void SetSAProcessState(bool saState);
+    void DelaySaStatusTask();
     void CheckExitSAOrNot();
     void ActiveSyncDataByNetworkId(const std::string &networkId);
-    void DelaySaStatusTask();
-    void SetSaToCritical();
 private:
     bool Init();
     void ExitDHFWK();
-    int32_t CreateSaStatusHandler();
 
 private:
     std::atomic<bool> isInit_{false};
     std::atomic<bool> flagUnInit_{false};
     std::atomic<bool> releaseStatus_{false};
     std::mutex releaseProcessMutex_;
-    std::atomic<bool> isIdle_{false};
 
     std::mutex saStatusMutex_;
     std::mutex setSaStatusOperateMutex_;

@@ -62,45 +62,6 @@ void DHCommTool::UnInit()
     dhTransportPtr_->UnInit();
 }
 
-std::string DHCommTool::GetLocalFullCapsInfo(bool isSyncMeta)
-{
-    DHLOGI("get local cap info start");
-    std::vector<std::shared_ptr<CapabilityInfo>> localFullCapInfos;
-    // TASK-121d: refresh the cached DHItems right before answering, so the
-    // peer (L2 DH framework) always sees the sink's CURRENT capability (e.g.
-    // fps changed via /userdata/dcamera_fps since boot) instead of the stale
-    // boot-time snapshot.
-    LocalHardwareManager::GetInstance().RefreshLocalDHItems();
-    DeviceInfo devInfo = GetLocalDeviceInfo();
-    const auto& localDHItemsMap = LocalHardwareManager::GetInstance().GetLocalDHItemsMap();
-    for (const auto& [dhType, dhItems] : localDHItemsMap) {
-        for (const auto& dhItem : dhItems) {
-            auto capInfo = std::make_shared<CapabilityInfo>(
-                dhItem.dhId, devInfo.deviceId, devInfo.deviceName,
-                devInfo.deviceType, dhType, dhItem.attrs, dhItem.subtype);
-            localFullCapInfos.push_back(capInfo);
-        }
-    }
-    FullCapsRsp capsRsp;
-    capsRsp.networkId = GetLocalNetworkId();
-    capsRsp.caps = localFullCapInfos;
-    cJSON *root = cJSON_CreateObject();
-    if (root == nullptr) {
-        DHLOGE("Create cJSON object failed.");
-        return "";
-    }
-    ToJson(root, capsRsp, isSyncMeta);
-    char *msg = cJSON_PrintUnformatted(root);
-    if (msg == nullptr) {
-        cJSON_Delete(root);
-        return "";
-    }
-    std::string fullCapsMsg(msg);
-    cJSON_free(msg);
-    cJSON_Delete(root);
-    return fullCapsMsg;
-}
-
 std::string DHCommTool::GetLocalFullMetaCapsInfo(bool isSyncMeta)
 {
     DHLOGI("get local metaCap info start (lite)");
@@ -201,16 +162,6 @@ bool DHCommTool::IsSaveRemoteDHCaps(const FullCapsRsp &capsRsp, bool isSyncMeta,
     (void)isSyncMeta;
     (void)realNetworkId;
     return true;
-}
-
-std::string DHCommTool::SplitString(const std::string &capInfoPrefix)
-{
-    std::string prefix = "";
-    size_t pos = capInfoPrefix.find(RESOURCE_SEPARATOR);
-    if (pos != std::string::npos) {
-        prefix = capInfoPrefix.substr(0, pos);
-    }
-    return prefix;
 }
 
 const std::shared_ptr<DHTransport> DHCommTool::GetDHTransportPtr()

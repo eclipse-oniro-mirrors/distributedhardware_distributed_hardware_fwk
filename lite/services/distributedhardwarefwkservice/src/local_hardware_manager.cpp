@@ -199,8 +199,5 @@ void LocalHardwareManager::CheckNonExistCapabilityInfo(const std::vector<DHItem>
 {
 }
 
-void LocalHardwareManager::GetLocalCapabilityMapByPrefix(const DHType dhType, CapabilityInfoMap &capabilityInfoMap)
-{
-}
 } // namespace DistributedHardware
 } // namespace OHOS
