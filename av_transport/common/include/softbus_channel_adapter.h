@@ -70,6 +70,7 @@ public:
     void OnSoftbusStreamReceived(int32_t sessionId, const StreamData *data, const StreamData *ext,
         const StreamFrameInfo *frameInfo);
     void ProcessAuthorizationResult(const std::string &requestId, bool granted);
+    void CancelPendingAuthorization(const std::string &networkId);
 
 private:
     SoftbusChannelAdapter(const SoftbusChannelAdapter&) = delete;

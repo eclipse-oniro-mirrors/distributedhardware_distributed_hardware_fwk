@@ -474,6 +474,19 @@ bool DAudioAccessConfigManager::WaitForAuthorizationResult(const std::string &ne
     return gotResult;
 }
 
+void DAudioAccessConfigManager::SetSkipEncoderAuth(bool skip)
+{
+    AVTRANS_LOGI("SetSkipEncoderAuth, skip: %{public}d", skip);
+    std::lock_guard<std::mutex> lock(mtxLock_);
+    skipEncoderAuth_ = skip;
+}
+ 
+bool DAudioAccessConfigManager::IsSkipEncoderAuth() const
+{
+    std::lock_guard<std::mutex> lock(mtxLock_);
+    return skipEncoderAuth_;
+}
+
 void DAudioAccessConfigManager::ClearAccessConfigByPkgName(const std::string &pkgName)
 {
     AVTRANS_LOGI("ClearAccessConfigByPkgName, pkgName: %{public}s", pkgName.c_str());

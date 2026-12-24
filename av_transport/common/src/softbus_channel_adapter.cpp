@@ -590,8 +590,8 @@ void SoftbusChannelAdapter::OnSoftbusStreamReceived(int32_t sessionId, const Str
     (void)frameInfo;
     TRUE_RETURN(data == nullptr, "input data is nullptr.");
     TRUE_RETURN(ext == nullptr, "input ext data is nullptr.");
-    TRUE_RETURN(data->bufLen > MAX_MESSAGES_LEN_SIGNED, "input data bufLen overflow.");
-    TRUE_RETURN(ext->bufLen > MAX_MESSAGES_LEN_SIGNED, "input ext bufLen overflow.");
+    TRUE_RETURN(data->bufLen < 0 || data->bufLen > MAX_MESSAGES_LEN_SIGNED, "input data bufLen invalid.");
+    TRUE_RETURN(ext->bufLen < 0 || ext->bufLen > MAX_MESSAGES_LEN_SIGNED, "input ext bufLen invalid.");
 
     std::lock_guard<std::mutex> lock(idMapMutex_);
     for (auto it = devId2SessIdMap_.begin(); it != devId2SessIdMap_.end(); it++) {
@@ -740,6 +740,23 @@ void SoftbusChannelAdapter::CancelAuthorizationTimer(const std::string &requestI
     auto flagIt = authTimerCancelFlags_.find(requestId);
     if (flagIt != authTimerCancelFlags_.end()) {
         flagIt->second = true;
+    }
+}
+
+void SoftbusChannelAdapter::CancelPendingAuthorization(const std::string &networkId)
+{
+    AVTRANS_LOGI("Cancel pending authorization for device: %{public}s", GetAnonyString(networkId).c_str());
+    std::lock_guard<std::mutex> lock(authRequestMutex_);
+    for (auto it = pendingAuthRequests_.begin(); it != pendingAuthRequests_.end();) {
+        if (it->second == networkId) {
+            auto flagIt = authTimerCancelFlags_.find(it->first);
+            if (flagIt != authTimerCancelFlags_.end()) {
+                flagIt->second = true;
+            }
+            it = pendingAuthRequests_.erase(it);
+        } else {
+            ++it;
+        }
     }
 }
 

@@ -443,7 +443,7 @@ Status AudioEncoderFilter::StartAudioCodec()
     AVTRANS_LOGI("enter");
     TRUE_RETURN_V_MSG_E(audioEncoder_ == nullptr, Status::ERROR_NULL_POINTER, "audioCodec is null");
     std::string networkId = DAudioAccessConfigManager::GetInstance().GetCurrentNetworkId();
-    if (!networkId.empty()) {
+    if (!DAudioAccessConfigManager::GetInstance().IsSkipEncoderAuth() && !networkId.empty()) {
         if (!DAudioAccessConfigManager::GetInstance().HasAuthorizationDecision(networkId)) {
             int32_t timeOut = DAudioAccessConfigManager::GetInstance().GetAccessTimeOut();
             bool gotResult = DAudioAccessConfigManager::GetInstance().WaitForAuthorizationResult(networkId, timeOut);
